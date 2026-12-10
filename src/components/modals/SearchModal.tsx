@@ -8,12 +8,13 @@
 import { Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { repositoryHref } from '../../hooks/useHashRoute';
-import type { ArodDocument, IndexPayload } from '../../types/arod';
+import type { ArodDocument, IndexPayload, IndexRepository } from '../../types/arod';
 
 interface SearchModalProps {
   open: boolean;
   index: IndexPayload | null;
   activeDocument?: ArodDocument;
+  activeEntry?: IndexRepository;
   onClose: () => void;
   onNavigate: () => void;
 }
@@ -25,7 +26,14 @@ interface Result {
   href: string;
 }
 
-export function SearchModal({ open, index, activeDocument, onClose, onNavigate }: SearchModalProps) {
+export function SearchModal({
+  open,
+  index,
+  activeDocument,
+  activeEntry,
+  onClose,
+  onNavigate,
+}: SearchModalProps) {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -58,14 +66,16 @@ export function SearchModal({ open, index, activeDocument, onClose, onNavigate }
       ) ?? [];
 
     const sections: Result[] =
-      activeDocument?.chapters.flatMap((chapter) =>
-        chapter.sections.map((section) => ({
-          id: `section-${chapter.id}-${section.id}`,
-          title: section.title,
-          subtitle: `${activeDocument.metadata.repository} · ${chapter.title}`,
-          href: `#section-${section.id}`,
-        })),
-      ) ?? [];
+      activeDocument && activeEntry
+        ? activeDocument.chapters.flatMap((chapter) =>
+            chapter.sections.map((section) => ({
+              id: `section-${chapter.id}-${section.id}`,
+              title: section.title,
+              subtitle: `${activeDocument.metadata.repository} · ${chapter.title}`,
+              href: repositoryHref(activeEntry.division_id, activeEntry.name, `section-${section.id}`),
+            })),
+          )
+        : [];
 
     const all = [...repositories, ...sections];
     if (needle.length === 0) return all.slice(0, 8);
@@ -75,13 +85,13 @@ export function SearchModal({ open, index, activeDocument, onClose, onNavigate }
           result.title.toLowerCase().includes(needle) || result.subtitle.toLowerCase().includes(needle),
       )
       .slice(0, 12);
-  }, [open, query, index, activeDocument]);
+  }, [open, query, index, activeDocument, activeEntry]);
 
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-24 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex animate-fade items-start justify-center bg-black/60 px-4 pt-24 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Search documentation"
@@ -89,7 +99,7 @@ export function SearchModal({ open, index, activeDocument, onClose, onNavigate }
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="glass-panel w-full max-w-xl overflow-hidden rounded-2xl">
+      <div className="w-full max-w-xl animate-rise overflow-hidden rounded-2xl border border-line bg-elevated/95 shadow-2xl backdrop-blur-xl">
         <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
           <Search size={16} className="text-faint" />
           <input

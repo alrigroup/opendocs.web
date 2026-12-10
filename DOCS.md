@@ -108,7 +108,17 @@ unknown route and silently navigate home — the bug where clicking a chapter in
 the portal overview. `DocumentPage` scrolls to the decoded anchor after the manifest is verified,
 and the sidebar, table of contents, section navigation and cover link all generate that route.
 
-### 3.6 Ownership and credits
+### 3.6 Layout and motion
+
+| Area | Behaviour |
+| :--- | :--- |
+| Home | Full-width library: hero, division groups and project cards. No permanent sidebar. |
+| Document, desktop | A project-scoped rail (`.sticky`, `lg:flex`) with the document outline, scroll-spy, lead, version and links back to the library. The in-page table of contents is hidden from `lg` up because the rail replaces it. |
+| Document, mobile | The hamburger opens a drawer (`top-[4.75rem]`, `inert` while closed) with the full division/repository tree, the current document outline and an "All projects" link. |
+| Header | Translucent semantic surface (`--bg-panel`, 18 px backdrop blur), compacting on scroll, brand lockup on the left, breadcrumb inside a document. |
+| Motion | Route-level fade-up, staggered cards, card lift, arrow/icon transitions, theme icon pop, drawer slide and a scroll-linked reading-progress line. Every animation is disabled by the existing `prefers-reduced-motion` rule. |
+
+### 3.7 Ownership and credits
 
 Each document closes with a `CreditsPanel` (`src/components/reader/CreditsPanel.tsx`), linked from
 the cover ("Ownership and credits") and from the table of contents, that renders only data already

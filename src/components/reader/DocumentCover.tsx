@@ -21,8 +21,11 @@ export function DocumentCover({ entry, document }: DocumentCoverProps) {
   const docsUpdated = formatInstant(document.source?.docs_updated_at ?? metadata.updated_at);
 
   return (
-    <header className="space-y-5 border-b border-line pb-8">
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-faint">
+    <header id="document-cover" className="animate-rise scroll-mt-24 space-y-5 border-b border-line pb-8">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-faint lg:hidden"
+      >
         <a href="#/" className="transition-colors hover:text-body">
           ALRI GROUP
         </a>
@@ -45,7 +48,7 @@ export function DocumentCover({ entry, document }: DocumentCoverProps) {
 
       {metadata.description && <p className="max-w-3xl text-[15px] text-muted">{metadata.description}</p>}
 
-      <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-2 text-sm sm:gap-3 lg:grid-cols-3">
         <div className="rounded-xl border border-line px-3 py-2">
           <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">Division</dt>
           <dd className="text-body">{metadata.division}</dd>
@@ -54,7 +57,7 @@ export function DocumentCover({ entry, document }: DocumentCoverProps) {
           <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">Maintainer Team</dt>
           <dd className="text-body">{metadata.team}</dd>
         </div>
-        <div className="rounded-xl border border-line px-3 py-2">
+        <div className="col-span-2 rounded-xl border border-line px-3 py-2 sm:col-span-1">
           <dt className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">Lead</dt>
           <dd className="text-body">
             {lead ? (

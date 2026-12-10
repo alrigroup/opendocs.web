@@ -18,7 +18,7 @@ export function TableOfContents({ divisionId, repositoryName, document }: TableO
   const href = (anchor: string): string => repositoryHref(divisionId, repositoryName, anchor);
 
   return (
-    <section aria-labelledby="toc" className="rounded-2xl border border-line px-4 py-3.5">
+    <section aria-labelledby="toc" className="rounded-2xl border border-line bg-surface px-4 py-3.5 lg:hidden">
       <h2 id="toc" className="mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-faint">
         Table of Contents
       </h2>

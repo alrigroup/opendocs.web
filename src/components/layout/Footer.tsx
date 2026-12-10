@@ -5,22 +5,74 @@
  * Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).
  */
 
-export function Footer() {
+import { ArrowUpRight } from 'lucide-react';
+import type { Theme } from '../../hooks/useTheme';
+import { Brand, devSeal } from './Brand';
+
+interface FooterProps {
+  theme: Theme;
+}
+
+export function Footer({ theme }: FooterProps) {
   return (
-    <footer className="border-t border-line px-4 py-6">
-      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 font-mono text-[11px] text-faint">
-        <p>© 2026 ALRI GROUP and its affiliates. Public documentation portal.</p>
-        <p className="flex items-center gap-3">
-          <span>English only · en-US</span>
+    <footer className="mt-24 border-t border-line">
+      <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr]">
+        <div className="space-y-4">
+          <Brand theme={theme} />
+          <p className="max-w-xs text-[13px] leading-relaxed text-faint">
+            Public technical documentation of ALRI GROUP divisions, published from the source
+            repositories.
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-faint">Produced by</p>
+          <div className="flex items-center gap-3">
+            <img
+              src={devSeal(theme)}
+              alt="ALRI Development seal"
+              className="h-14 w-14 shrink-0 object-contain"
+              loading="lazy"
+              decoding="async"
+            />
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-body">ALRI Development</p>
+              <p className="text-[12px] text-faint">Software &amp; Systems Division</p>
+            </div>
+          </div>
           <a
-            href="https://github.com/alrigroup"
+            href="https://alrigroup.com"
             target="_blank"
             rel="noreferrer noopener"
-            className="transition-colors hover:text-body"
+            className="group inline-flex items-center gap-1.5 text-[12px] text-faint transition-colors hover:text-strong"
           >
-            github.com/alrigroup
+            alrigroup.com
+            <ArrowUpRight
+              size={12}
+              className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+            />
           </a>
-        </p>
+        </div>
+
+        <div className="space-y-3">
+          <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-faint">Site</p>
+          <a
+            href="https://opendocs.alrigroup.com"
+            className="block text-[13px] text-body transition-colors hover:text-strong"
+          >
+            opendocs.alrigroup.com
+          </a>
+          <p className="text-[12px] leading-relaxed text-faint">
+            OpenDocs publishes documentation from public ALRI GROUP repositories.
+          </p>
+        </div>
+      </div>
+
+      <div className="border-t border-line">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 font-mono text-[10px] text-faint sm:px-6">
+          <p>© 2026 ALRI GROUP and its affiliates.</p>
+          <p>Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).</p>
+        </div>
       </div>
     </footer>
   );

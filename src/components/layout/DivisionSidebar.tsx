@@ -43,8 +43,10 @@ export function DivisionSidebar({
 
   return (
     <nav aria-label="Documentation navigation" className="space-y-1">
-      {divisions.map((division) => {
-        const isOpen = expanded[division.id] ?? division.id === activeDivisionId;
+      {divisions.map((division, divisionIndex) => {
+        const isOpen =
+          expanded[division.id] ??
+          (division.id === activeDivisionId || (activeDivisionId === null && divisionIndex === 0));
         return (
           <div key={division.id}>
             <button

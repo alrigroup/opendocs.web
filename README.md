@@ -25,9 +25,12 @@ The portal is **English only (`en-US`)** and needs no authentication, cookies or
 
 ## Features
 
-- **Division → repository navigation** with a collapsible sidebar and per-document chapter tree.
+- **Contextual navigation**: the global division directory lives on the home page; inside a
+  document the desktop rail becomes a project outline with scroll-spy. Mobile keeps the hamburger
+  drawer with the full tree.
 - **Technical-manual reading experience**: cover page, executive summary, interactive table of
-  contents, sequential Previous/Next navigation and a `Cmd/Ctrl+K` search over verified data.
+  contents, sequential Previous/Next navigation, a reading-progress line and a `Cmd/Ctrl+K` search
+  over verified data.
 - **Zero raw HTML**: every block is rendered by typed React/Vue components. No `innerHTML`,
   `dangerouslySetInnerHTML` or `v-html` exists in the codebase.
 - **Backend-first delivery**: the browser never calls GitHub. One origin (`/arapi/opendocs/*`),
@@ -41,7 +44,8 @@ The portal is **English only (`en-US`)** and needs no authentication, cookies or
   documentation commit, the document digest and the bound ownership record. Contributors are
   resolved on GitHub and opened as a link, so the portal still contacts no third-party origin.
 - **Sovereign Monochrome** design tokens (dark default, light toggle) aligned with the other
-  ALRI `.web` repositories.
+  ALRI `.web` repositories, with semantic surfaces, translucent headers and motion that respects
+  `prefers-reduced-motion`.
 - **ARWE-compatible bundle**: single `main.js` + `main.css`, no inline scripts or styles.
 
 ## Requirements & Building

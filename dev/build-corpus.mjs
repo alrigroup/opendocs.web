@@ -8,15 +8,19 @@
 /**
  * Builds the local demo corpus from real documentation.
  *
- * Each source is compiled with the real `opendocs-compiler` CLI, pinned to that repository's
- * current commit, so the manifests, source references and hashes are produced by the same code
- * path used in CI. `corpus.json` then describes the simulated organization, including decoy
- * repositories (private / archived / manifest-less) that the worker must refuse to index.
+ * Every git repository under the ALRI GROUP application directory that ships a README.md is
+ * compiled with the real `opendocs-compiler` CLI and pinned to its current commit, so the
+ * manifests, source references and hashes come from the same code path used in CI.
+ *
+ * Repositories that have not adopted the ownership header yet are compiled with explicit
+ * `--division/--team/--license` overrides; the header always wins when present. `corpus.json`
+ * then describes the simulated organization, including decoy repositories (private / archived /
+ * manifest-less) that the worker must refuse to index.
  */
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,26 +28,56 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const CORPUS_DIR = join(HERE, 'corpus');
 const COMPILER_DIR = resolve(process.env.OPENDOCS_COMPILER_DIR ?? join(ROOT, '..', 'opendocs-compiler'));
+const APPS_DIR = dirname(COMPILER_DIR);
 const CLI = join(COMPILER_DIR, 'dist', 'cli.js');
 const ORG = 'alrigroup';
 
-const SOURCES = [
-  { name: 'opendocs-compiler', dir: COMPILER_DIR, description: 'Compiles ALRI GROUP documentation into alri-opendocs.arod manifests.' },
-  { name: 'opendocs.web', dir: ROOT, description: 'Public documentation portal and synchronization worker.' },
-];
+const DEFAULT_DIVISION = 'ALRI Development';
+const DEFAULT_TEAM = 'Core Infrastructure';
+const EXCLUDED = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'tmp', 'temp']);
+
+/** Divisions differ per project family; the header still wins when a repository defines one. */
+function divisionFor(name) {
+  if (name.startsWith('argonge')) return 'ALRI Games';
+  return DEFAULT_DIVISION;
+}
+
+function licenseFor(name) {
+  return name.endsWith('.web') ? 'ARGLR' : 'ARGLP';
+}
 
 function run(command, args, options = {}) {
   return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...options });
 }
 
 function commitOf(dir) {
-  try {
-    const sha = run('git', ['-C', dir, 'rev-parse', 'HEAD']).trim();
-    if (/^[a-f0-9]{40}$/.test(sha)) return sha;
-  } catch {
-    // fall through to a deterministic pseudo-commit below
+  const sha = run('git', ['-C', dir, 'rev-parse', 'HEAD']).trim();
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error(`cannot resolve commit for ${dir}`);
+  return sha;
+}
+
+/** A repository is a candidate when it is a git checkout with a README at its root. */
+function isCandidate(dir) {
+  return existsSync(join(dir, '.git')) && existsSync(join(dir, 'README.md'));
+}
+
+function discoverRepositories() {
+  const roots = (process.env.OPENDOCS_DEMO_ROOTS ?? APPS_DIR)
+    .split(':')
+    .map((entry) => resolve(entry.trim()))
+    .filter((entry) => existsSync(entry));
+
+  const found = [];
+  for (const root of roots) {
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith('.') || EXCLUDED.has(entry.name)) continue;
+      const dir = join(root, entry.name);
+      if (!isCandidate(dir)) continue;
+      found.push({ name: entry.name, dir });
+    }
   }
-  return createHash('sha256').update(dir).digest('hex').slice(0, 40);
+
+  return found.sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
 
 if (!existsSync(CLI)) {
@@ -55,28 +89,43 @@ rmSync(CORPUS_DIR, { recursive: true, force: true });
 mkdirSync(CORPUS_DIR, { recursive: true });
 
 const repositories = [];
+const skipped = [];
 
-for (const source of SOURCES) {
+for (const source of discoverRepositories()) {
   const manifestPath = join(source.name, 'alri-opendocs.arod');
   const outFile = join(CORPUS_DIR, manifestPath);
   mkdirSync(dirname(outFile), { recursive: true });
 
   const sha = commitOf(source.dir);
-  console.log(`[corpus] compiling ${source.name} @ ${sha.slice(0, 12)}`);
 
-  // The compiler resolves --out relative to the source root, so pass a relative path.
-  run(process.execPath, [
-    CLI,
-    'compile',
-    source.dir,
-    '--out',
-    relative(source.dir, outFile),
-    '--ref',
-    sha,
-    '--repository',
-    source.name,
-    '--quiet',
-  ]);
+  try {
+    run(process.execPath, [
+      CLI,
+      'compile',
+      source.dir,
+      '--out',
+      // The compiler resolves --out against the repository root, so pass a relative path.
+      relative(source.dir, outFile),
+      '--ref',
+      sha,
+      '--repository',
+      source.name,
+      '--division',
+      divisionFor(source.name),
+      '--team',
+      DEFAULT_TEAM,
+      '--license',
+      licenseFor(source.name),
+      '--quiet',
+    ]);
+  } catch (error) {
+    const detail = String(error.stderr ?? error.message)
+      .split('\n')
+      .filter(Boolean)[0];
+    skipped.push({ name: source.name, detail });
+    rmSync(dirname(outFile), { recursive: true, force: true });
+    continue;
+  }
 
   const bytes = readFileSync(outFile);
   const manifest = JSON.parse(bytes.toString('utf8'));
@@ -89,7 +138,7 @@ for (const source of SOURCES) {
     disabled: false,
     visibility: 'public',
     default_branch: 'main',
-    description: source.description,
+    description: manifest.metadata.description ?? null,
     html_url: `https://github.com/${ORG}/${source.name}`,
     pushed_at: manifest.metadata.updated_at,
     sha,
@@ -101,6 +150,11 @@ for (const source of SOURCES) {
     bytes: bytes.byteLength,
     sha256: createHash('sha256').update(bytes).digest('hex'),
   });
+
+  console.log(
+    `[corpus] ${source.name.padEnd(22)} ${manifest.metadata.division.padEnd(16)} ` +
+      `${(bytes.byteLength / 1024).toFixed(1)} kB`,
+  );
 }
 
 // Decoys: the worker must ignore private, archived and manifest-less repositories.
@@ -147,14 +201,12 @@ const corpus = {
 
 writeFileSync(join(CORPUS_DIR, 'corpus.json'), `${JSON.stringify(corpus, null, 2)}\n`, 'utf8');
 
-console.log('[corpus] ready');
-for (const repo of [...repositories, ...decoys]) {
-  const flags = [
-    repo.private ? 'private' : repo.visibility,
-    repo.archived ? 'archived' : null,
-    repo.manifest ? `${(repo.bytes / 1024).toFixed(1)} kB` : 'no manifest',
-  ]
-    .filter(Boolean)
-    .join(', ');
-  console.log(`  ${repo.full_name.padEnd(32)} ${flags}`);
+const divisions = new Set(repositories.map((repo) => repo.division));
+console.log(
+  `[corpus] ready: ${repositories.length} repositories in ${divisions.size} division(s), ` +
+    `${decoys.length} decoys`,
+);
+
+for (const entry of skipped) {
+  console.log(`  skipped ${entry.name.padEnd(22)} ${entry.detail}`);
 }

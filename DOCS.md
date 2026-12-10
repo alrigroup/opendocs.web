@@ -309,17 +309,21 @@ vite                   portal on 127.0.0.1:5173, proxying /arapi/opendocs to the
 
 ### 8.1 Corpus
 
-Sources are the real repositories listed in `dev/build-corpus.mjs`
-(`opendocs-compiler`, and this repository). Each is compiled with the real CLI, pinned to its
-current commit, and recorded in `dev/corpus/corpus.json`. Three decoys are added and served by the
-simulator: one private, one archived and one public without a manifest — the worker must skip all
-three (`skipped: 3` in the sync log).
+`dev/build-corpus.mjs` discovers **every git repository under the ALRI GROUP application directory**
+that ships a `README.md` (19 today, across ALRI Development and ALRI Games), compiles each one with
+the real CLI, pins it to its current commit and records it in `dev/corpus/corpus.json`.
+Repositories without the ownership header are compiled with explicit
+`--division/--team/--license` overrides; `.web` projects default to ARGLR and the rest to ARGLP.
+Set `OPENDOCS_DEMO_ROOTS=/path/a:/path/b` to widen or replace the scan.
+
+Three decoys are added and served by the simulator: one private, one archived and one public
+without a manifest — the worker must skip all three (`skipped: 3` in the sync log).
 
 ### 8.2 Simulator endpoints
 
 | Endpoint | Purpose |
 | :--- | :--- |
-| `GET /orgs/:org/repos` | Repository list; returns decoys on purpose (filtering is the worker's job). |
+| `GET /orgs/:org/repos` | Repository list with every compiled repository plus the decoys. |
 | `GET /repos/:owner/:repo/git/ref/heads/:branch` | Commit SHA recorded for provenance. |
 | `GET /raw/:owner/:repo/:ref/alri-opendocs.arod` | Manifest bytes with `ETag`. |
 
@@ -336,8 +340,9 @@ rather than bypassed. There is no authentication and no rate limit.
 | SHA-256 is still verified before parsing | `src/services/opendocsClient.ts` |
 | Document cache only loads files matching the persisted index | `worker/src/docStore.ts` |
 
-Verified manually in headless Chromium: with the simulator stopped, the portal still renders the
-full document, because the browser never needed it.
+Verified manually in headless Chromium: all 19 repositories are listed, both divisions render, and
+with the simulator stopped the portal still renders the full document because the browser never
+needed it.
 
 ### 8.4 What the demo does not cover
 
@@ -359,5 +364,6 @@ full document, because the browser never needed it.
 4. **Visual design**: current UI uses the real tokens but is intentionally structural; Fase 3
    applies the full Sovereign Monochrome polish.
 5. **Observability**: `X-ALRI-Trace-ID` is propagated but not yet exported to any metrics sink.
-6. **Demo corpus is single-division**: only ALRI Development repositories currently carry the
-   ownership header, so multi-division ordering is covered by unit tests rather than the demo.
+6. **Demo divisions are assigned, not declared**: only the OpenDocs repositories define the
+   ownership header, so the demo derives the rest from directory conventions
+   (`argonge*` → ALRI Games, `.web` → ARGLR). Production metadata always comes from the header.

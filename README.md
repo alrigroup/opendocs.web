@@ -64,9 +64,10 @@ npm run demo
 # mock GitHub   http://127.0.0.1:9681
 ```
 
-It compiles `opendocs-compiler` and `opendocs.web` into `dev/corpus/*.arod`, starts a GitHub
-simulator (org listing, refs, raw bytes with ETags) and the real worker pointed at it. Private,
-archived and manifest-less decoy repositories are served too, so the filtering path is visible.
+It compiles **every local ALRI GROUP repository that has a README** into `dev/corpus/*.arod`
+(19 projects across two divisions), starts a GitHub simulator (org listing, refs, raw bytes with
+ETags) and the real worker pointed at it. Private, archived and manifest-less decoy repositories
+are served too, so the filtering path is visible.
 Nothing leaves the machine and no token is required.
 
 Only the worker talks to the simulator: the portal keeps using `/arapi/opendocs/*`, exactly like

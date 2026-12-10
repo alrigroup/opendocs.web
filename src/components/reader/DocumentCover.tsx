@@ -5,7 +5,7 @@
  * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
-import { ArrowDown, Download, ExternalLink, UserRound } from 'lucide-react';
+import { ArrowDown, Clock, Download, ExternalLink, UserRound } from 'lucide-react';
 import { repositoryHref } from '../../hooks/useHashRoute';
 import type { ArodDocument, IndexRepository } from '../../types/arod';
 import { formatInstant } from '../../utils/time';
@@ -77,9 +77,14 @@ export function DocumentCover({ entry, document, onExport }: DocumentCoverProps)
         </div>
       </dl>
 
-      <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-faint">
+      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
         {docsUpdated && (
-          <time dateTime={docsUpdated.iso} title={docsUpdated.iso} className="text-faint">
+          <time
+            dateTime={docsUpdated.iso}
+            title={docsUpdated.iso}
+            className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-faint"
+          >
+            <Clock size={11} />
             docs updated {docsUpdated.relative}
           </time>
         )}
@@ -87,22 +92,34 @@ export function DocumentCover({ entry, document, onExport }: DocumentCoverProps)
           href={entry.github_url}
           target="_blank"
           rel="noreferrer noopener"
-          className="inline-flex items-center gap-1 text-muted transition-colors hover:text-strong"
+          className="group inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-muted transition-all duration-200 hover:border-line-strong hover:bg-surface hover:text-strong active:scale-[0.98]"
         >
-          Open on GitHub <ExternalLink size={11} />
+          Open on GitHub
+          <ExternalLink
+            size={11}
+            className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+          />
         </a>
         <a
           href={repositoryHref(entry.division_id, entry.name, 'credits')}
-          className="inline-flex items-center gap-1 text-muted transition-colors hover:text-strong"
+          className="group inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-muted transition-all duration-200 hover:border-line-strong hover:bg-surface hover:text-strong active:scale-[0.98]"
         >
-          Ownership and credits <ArrowDown size={11} />
+          Ownership and credits
+          <ArrowDown
+            size={11}
+            className="transition-transform duration-300 group-hover:translate-y-0.5"
+          />
         </a>
         <button
           type="button"
           onClick={onExport}
-          className="inline-flex items-center gap-1 text-muted transition-colors hover:text-strong print:hidden"
+          className="group inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-2.5 py-1 text-body transition-all duration-200 hover:border-strong hover:bg-surface-strong hover:text-strong active:scale-[0.98] print:hidden"
         >
-          Export <Download size={11} />
+          Export
+          <Download
+            size={11}
+            className="transition-transform duration-300 group-hover:translate-y-0.5"
+          />
         </button>
       </div>
     </header>

@@ -13,7 +13,7 @@ import { sha256Hex } from '../src/utils/crypto';
 import type { IndexRepository } from '../src/types/arod';
 
 const DOCUMENT_BODY = JSON.stringify({
-  schema_version: '1.0.0',
+  schema_version: '1.1.0',
   metadata: {
     repository: 'example',
     title: 'Example',
@@ -54,6 +54,9 @@ function entry(sha256: string, docEndpoint = ENDPOINT): IndexRepository {
     sha256,
     ref: 'a'.repeat(40),
     updated_at: '2026-12-10T12:00:00.000Z',
+    lead: 'alexsanderalri',
+    ownership_sha256: 'c'.repeat(64),
+    docs_updated_at: '2026-12-10T11:00:00.000Z',
   };
 }
 

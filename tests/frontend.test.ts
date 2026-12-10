@@ -15,7 +15,7 @@ const ABC_DIGEST = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f200
 
 function minimalDocument(): Record<string, unknown> {
   return {
-    schema_version: '1.0.0',
+    schema_version: '1.1.0',
     metadata: {
       repository: 'example',
       title: 'Example',
@@ -26,8 +26,14 @@ function minimalDocument(): Record<string, unknown> {
       status: 'stable',
       updated_at: '2026-12-10T12:00:00.000Z',
       tags: ['example'],
+      lead: 'alexsanderalri',
     },
     executive_summary: 'Summary.',
+    source: {
+      docs_ref: 'b'.repeat(40),
+      docs_updated_at: '2026-12-10T11:00:00.000Z',
+      ownership: { path: 'alri-responsibility.arord', sha256: 'c'.repeat(64) },
+    },
     chapters: [
       {
         id: 'chapter',
@@ -58,6 +64,9 @@ function repository(overrides: Record<string, unknown> = {}): Record<string, unk
     sha256: HASH,
     ref: 'a'.repeat(40),
     updated_at: '2026-12-10T12:00:00.000Z',
+    lead: 'alexsanderalri',
+    ownership_sha256: 'c'.repeat(64),
+    docs_updated_at: '2026-12-10T11:00:00.000Z',
     ...overrides,
   };
 }
@@ -114,6 +123,33 @@ describe('manifest parsing', () => {
     expect(parsed.chapters[0].sections[0].blocks).toHaveLength(1);
   });
 
+  it('keeps the lead and the bound ownership record', () => {
+    const parsed = parseArodDocument(JSON.stringify(minimalDocument()));
+    expect(parsed.metadata.lead).toBe('alexsanderalri');
+    expect(parsed.source).toEqual({
+      docs_ref: 'b'.repeat(40),
+      docs_updated_at: '2026-12-10T11:00:00.000Z',
+      ownership: { path: 'alri-responsibility.arord', sha256: 'c'.repeat(64) },
+    });
+  });
+
+  it('drops malformed provenance instead of trusting it', () => {
+    const document = minimalDocument() as { source: Record<string, unknown> };
+    document.source = {
+      docs_ref: 'not-a-sha',
+      docs_updated_at: 'yesterday',
+      ownership: { path: '../../etc/passwd', sha256: 'nope' },
+    };
+    const parsed = parseArodDocument(JSON.stringify(document));
+    expect(parsed.source).toBeUndefined();
+  });
+
+  it('rejects the old 1.0.0 manifest', () => {
+    const document = minimalDocument();
+    document.schema_version = '1.0.0';
+    expect(() => parseArodDocument(JSON.stringify(document))).toThrowError(/Unsupported schema_version/);
+  });
+
   it('drops unknown block types instead of rendering them', () => {
     const document = minimalDocument() as { chapters: Array<{ sections: Array<{ blocks: unknown[] }> }> };
     document.chapters[0].sections[0].blocks = [
@@ -137,6 +173,9 @@ describe('index normalization', () => {
       name: 'good',
       title: 'Good Project',
       doc_endpoint: ENDPOINT,
+      lead: 'alexsanderalri',
+      ownership_sha256: 'c'.repeat(64),
+      docs_updated_at: '2026-12-10T11:00:00.000Z',
     });
   });
 

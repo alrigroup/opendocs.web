@@ -52,6 +52,15 @@ export interface ArodMetadata {
   updated_at: string;
   tags: string[];
   description?: string;
+  /** Accountable lead declared in the repository's alri-responsibility.arord. */
+  lead?: string;
+}
+
+/** Deterministic provenance emitted by the compiler. */
+export interface ArodSource {
+  docs_ref?: string;
+  docs_updated_at?: string;
+  ownership?: { path: string; sha256: string };
 }
 
 export interface ArodDocument {
@@ -59,6 +68,7 @@ export interface ArodDocument {
   metadata: ArodMetadata;
   executive_summary: string;
   chapters: Chapter[];
+  source?: ArodSource;
 }
 
 export interface IndexRepository {
@@ -78,6 +88,12 @@ export interface IndexRepository {
   sha256: string;
   ref: string;
   updated_at: string;
+  /** Accountable lead, or null when the repository only carries a legacy header. */
+  lead: string | null;
+  /** Digest of the ownership record the manifest was compiled from. */
+  ownership_sha256: string | null;
+  /** Last documentation change, ISO-8601 UTC. */
+  docs_updated_at: string | null;
 }
 
 export interface IndexDivision {

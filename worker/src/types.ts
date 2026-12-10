@@ -16,6 +16,8 @@ export interface ArodMetadata {
   updated_at: string;
   tags: string[];
   description?: string;
+  /** GitHub handle of the accountable lead declared in alri-responsibility.arord. */
+  lead?: string;
 }
 
 export interface ArodDocument {
@@ -23,6 +25,12 @@ export interface ArodDocument {
   metadata: ArodMetadata;
   executive_summary: string;
   chapters: Array<{ id: string; order: number; title: string; sections: unknown[] }>;
+  /** Deterministic provenance; `ownership.sha256` proves a record was consumed. */
+  source?: {
+    docs_ref?: string;
+    docs_updated_at?: string;
+    ownership?: { path: string; sha256: string };
+  };
 }
 
 export interface IndexedRepository {
@@ -42,6 +50,12 @@ export interface IndexedRepository {
   sha256: string;
   ref: string;
   updated_at: string;
+  /** Accountable lead, or null when the manifest carried only a legacy header. */
+  lead: string | null;
+  /** Digest of the ownership record the manifest was compiled from. */
+  ownership_sha256: string | null;
+  /** Last documentation change, ISO-8601 UTC. */
+  docs_updated_at: string | null;
 }
 
 /** A validated manifest kept exactly as GitHub served it, so its digest is verifiable. */

@@ -59,6 +59,7 @@ function main(): void {
     docs,
     intervalSeconds: Math.round(config.intervalMs / 1000),
     maxRepos: config.maxRepos,
+    requireOwnership: config.requireOwnership,
   });
   engine.seed(store.getPayload());
 
@@ -70,6 +71,10 @@ function main(): void {
     circuit_breaker: breaker.state,
     indexed_repos: store.getRepositoryCount(),
     cached_docs_count: docs.count(),
+    require_ownership: config.requireOwnership,
+    declared_ownership: (store.getPayload()?.divisions ?? [])
+      .flatMap((division) => division.repositories)
+      .filter((repository) => repository.ownership_sha256 !== null).length,
   });
 
   const server = createApiServer(store, docs, { health, host: config.host, port: config.port });

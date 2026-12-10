@@ -102,6 +102,28 @@ idle → loading → verified
 `#/docs/<division-id>/<repository>` keeps navigation client-side, which matches ARWE's
 `route.path=/*` static routing and requires no server-side fallback.
 
+### 3.6 Ownership and credits
+
+Each document closes with a `CreditsPanel` (`src/components/reader/CreditsPanel.tsx`) that renders
+only data already verified by the client:
+
+| Row | Source |
+| :--- | :--- |
+| Asset owner | Portal constant (`ALRI Group`) |
+| Division / maintainer team / lead | `metadata` of the digest-verified manifest |
+| Documentation updated | `source.docs_updated_at`, formatted in the viewer's locale and time zone via `Intl` |
+| Documentation commit | `source.docs_ref` (12-char form) |
+| Document digest | SHA-256 recomputed by the browser |
+| Ownership record | `source.ownership.path` + digest of `alri-responsibility.arord` |
+| Contributors | Outbound link to `github.com/<repo>/graphs/contributors` |
+
+Two invariants:
+
+1. **No third-party request.** Contributors are a link, never a fetch, so `connect-src 'self'`
+   stays intact and credits cannot leak a request to GitHub.
+2. **No client-side guessing.** A document whose index entry has `ownership_sha256: null` renders
+   an `Unclaimed` badge and `not declared` for the lead instead of inventing a value.
+
 ---
 
 ## 4. Sync Worker
@@ -113,16 +135,23 @@ organization slugs and token shape before the process starts. `OPENDOCS_LOCAL_GI
 (loopback only) plus `OPENDOCS_ALLOW_LOCAL_SOURCE=1` switch the client to the demo simulator;
 without both, the worker talks exclusively to the official GitHub origins.
 
+`OPENDOCS_REQUIRE_OWNERSHIP` (default `1`) is the enforcement switch for
+`alri-responsibility.arord`: when on, a manifest without `source.ownership.sha256` is rejected with
+a sync warning and the repository is not indexed. Set it to `0` only during a migration window,
+where such repositories are published with `ownership_sha256: null` and flagged *unclaimed*.
+
 ### 4.2 Sync algorithm
 
 1. `GET /orgs/{org}/repos?type=public&per_page=100&page=N` with per-page ETags.
 2. Skip `private !== false`, `archived`, `disabled`, or `visibility !== 'public'`.
 3. `GET https://raw.githubusercontent.com/{full_name}/{default_branch}/alri-opendocs.arod` with
    per-repository ETag (`If-None-Match`); `304` reuses both the index entry and the cached document.
-4. Validate the manifest (JSON Schema + canonical division + repository identity match).
+4. Validate the manifest (JSON Schema + canonical division + repository identity match) and, when
+   enforcement is on, require a bound ownership record (`source.ownership.sha256`).
 5. Compute SHA-256 over the exact bytes returned by GitHub and cache those bytes verbatim.
 6. Resolve the branch head SHA (`/repos/{full}/{branch}/git/ref/heads/{branch}`) to record the
-   commit that produced the document.
+   commit that produced the document, and carry `lead`, `ownership_sha256` and `docs_updated_at`
+   from the manifest into the index entry.
 7. Persist the consolidated index (`temp + fsync + rename`) and each document under
    `data/docs/<division>/<repo>.json`; documents that leave the index are deleted.
 8. On failure, keep the previous entry and cached document; after 5 consecutive failures the
@@ -159,7 +188,10 @@ even when GitHub answers `304` — the worker never serves a document it cannot 
           "doc_endpoint": "/arapi/opendocs/docs/alri-development/example-sdk",
           "sha256": "e3b0c442…",
           "ref": "<commit>",
-          "updated_at": "2026-12-10T12:00:00.000Z"
+          "updated_at": "2026-12-10T12:00:00.000Z",
+          "lead": "alexsanderalri",
+          "ownership_sha256": "<64-hex digest of alri-responsibility.arord>",
+          "docs_updated_at": "2026-12-10T11:00:00.000Z"
         }
       ]
     }
@@ -200,7 +232,9 @@ segments and percent-encoded separators all answer `404`.
   "sync_interval_seconds": 60,
   "circuit_breaker": "CLOSED",
   "indexed_repos": 4,
-  "cached_docs_count": 4
+  "cached_docs_count": 4,
+  "require_ownership": true,
+  "declared_ownership": 4
 }
 ```
 
@@ -222,8 +256,13 @@ Only `GET`/`HEAD` are accepted; everything else is `404`/`405`.
 | SSRF | Worker only talks to `api.github.com` / `raw.githubusercontent.com`; redirects disabled. |
 | Document DoS | 5 MiB cap on worker fetch and browser read; parser caps chapters/sections/blocks. |
 | Cache poisoning on disk | Cached documents are only loaded when their digest matches the persisted index. |
+| Ownership spoofing | `lead` and `ownership_sha256` travel inside the digest-verified manifest; a repository without a bound record is not indexed. |
+| Impersonation in credits | Credits render only `metadata.lead` from the manifest plus a link to GitHub; the browser never fetches or trusts a third party. |
 
-Residual risk: the worker trusts GitHub's bytes at sync time. Pinning the recorded `ref` and
+Residual risk: the ownership record is bound by digest, not signed, so a compromised GitHub
+account could rotate the lead and recompile coherently. Signed manifests are future work.
+
+Other residual risk: the worker trusts GitHub's bytes at sync time. Pinning the recorded `ref` and
 verifying the digest removes CDN races but does not protect against a compromised GitHub account;
 that requires signed manifests (future work).
 
@@ -276,7 +315,7 @@ was not available in this environment).
 ## 7. Testing
 
 ```bash
-npm test        # 51 tests (frontend, worker, delivery invariants)
+npm test        # 56 tests (frontend, worker, delivery invariants)
 npm run check   # tsc (frontend + worker)
 node rebuild.mjs
 ```
@@ -302,6 +341,7 @@ Coverage:
 
 ```text
 dev/build-corpus.mjs   compile real docs with opendocs-compiler  → dev/corpus/*.arod + corpus.json
+dev/ownership/         generated .arord fixtures for repos that have not migrated
 dev/mock-github.mjs    GitHub simulator on 127.0.0.1:9681 (worker-only dependency)
 worker                 real worker on 127.0.0.1:9680 with a 60 s interval
 vite                   portal on 127.0.0.1:5173, proxying /arapi/opendocs to the worker
@@ -310,11 +350,15 @@ vite                   portal on 127.0.0.1:5173, proxying /arapi/opendocs to the
 ### 8.1 Corpus
 
 `dev/build-corpus.mjs` discovers **every git repository under the ALRI GROUP application directory**
-that ships a `README.md` (19 today, across ALRI Development and ALRI Games), compiles each one with
-the real CLI, pins it to its current commit and records it in `dev/corpus/corpus.json`.
-Repositories without the ownership header are compiled with explicit
-`--division/--team/--license` overrides; `.web` projects default to ARGLR and the rest to ARGLP.
-Set `OPENDOCS_DEMO_ROOTS=/path/a:/path/b` to widen or replace the scan.
+that ships a `README.md` (19 today, all in ALRI Development), compiles each one with the real CLI,
+pins it to its current commit and records it in `dev/corpus/corpus.json`.
+
+Ownership is not invented by the script. A repository that ships its own
+`alri-responsibility.arord` uses it verbatim; the rest get a generated fixture under
+`dev/ownership/<repo>/`, serialized and re-parsed by the real strict grammar. The manifest records
+the basename it hashed, so a fixture is never mistaken for a committed declaration. `.web` projects
+default to ARGLR and the rest to ARGLP. Set `OPENDOCS_DEMO_ROOTS=/path/a:/path/b` to widen or
+replace the scan, and `OPENDOCS_DEMO_LEAD=<handle>` to change the fixture lead.
 
 Three decoys are added and served by the simulator: one private, one archived and one public
 without a manifest — the worker must skip all three (`skipped: 3` in the sync log).
@@ -339,6 +383,8 @@ rather than bypassed. There is no authentication and no rate limit.
 | Browser accepts only `/arapi/opendocs/docs/...` endpoints | `src/services/opendocsClient.ts` |
 | SHA-256 is still verified before parsing | `src/services/opendocsClient.ts` |
 | Document cache only loads files matching the persisted index | `worker/src/docStore.ts` |
+| Worker rejects a manifest without a bound ownership record | `worker/src/sync.ts` |
+| Only a compiled manifest can claim a lead; the browser never guesses | `src/services/opendocsClient.ts` |
 
 Verified manually in headless Chromium: all 19 repositories are listed, both divisions render, and
 with the simulator stopped the portal still renders the full document because the browser never
@@ -364,6 +410,13 @@ needed it.
 4. **Visual design**: current UI uses the real tokens but is intentionally structural; Fase 3
    applies the full Sovereign Monochrome polish.
 5. **Observability**: `X-ALRI-Trace-ID` is propagated but not yet exported to any metrics sink.
-6. **Demo divisions are assigned, not declared**: only the OpenDocs repositories define the
-   ownership header, so the demo derives the rest from directory conventions
-   (`argonge*` → ALRI Games, `.web` → ARGLR). Production metadata always comes from the header.
+6. **Demo ownership is generated, not declared**: only `opendocs-compiler` and `opendocs.web`
+   commit an `alri-responsibility.arord`. The other 17 repositories get fixtures under
+   `dev/ownership/`, so the demo exercises the real grammar without editing third-party
+   repositories. Onboarding a repository means committing its record, then removing the fixture.
+7. **Contributors are a link, not a list**: the panel links to GitHub because fetching
+   `/repos/:owner/:repo/contributors` would reintroduce a third-party origin (and a rate limit).
+   A worker-side cache (`GET /arapi/opendocs/contributors/:division/:repo`) would allow rendering
+   logins without breaking `connect-src 'self'`.
+8. **Ownership is digest-bound, not signed**: a compromised GitHub account could rotate the lead
+   and recompile coherently. Signed manifests remain future work.

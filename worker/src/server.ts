@@ -18,6 +18,10 @@ export interface HealthPayload {
   circuit_breaker: 'CLOSED' | 'OPEN' | 'HALF_OPEN';
   indexed_repos: number;
   cached_docs_count: number;
+  /** Whether a manifest without a bound ownership record is rejected. */
+  require_ownership: boolean;
+  /** Repositories currently indexed with a declared ownership record. */
+  declared_ownership: number;
 }
 
 export interface ServerOptions {

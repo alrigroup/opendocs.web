@@ -5,7 +5,7 @@
  * Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).
  */
 
-import type { ArodDocument, Block, Chapter, Section } from '../types/arod';
+import type { ArodDocument, ArodSource, Block, Chapter, Section } from '../types/arod';
 
 export class ArodParseError extends Error {
   constructor(
@@ -38,6 +38,8 @@ const MAX_BLOCKS = 2000;
  * Browser-side structural validation.
  * Unknown block types are dropped (forward compatibility); broken structures fail closed.
  */
+export const AROD_SCHEMA_VERSION = '1.1.0';
+
 export function parseArodDocument(raw: string): ArodDocument {
   let value: unknown;
   try {
@@ -47,15 +49,44 @@ export function parseArodDocument(raw: string): ArodDocument {
   }
 
   if (!isRecord(value)) throw new ArodParseError('invalid_schema', 'Manifest must be an object.');
-  if (value.schema_version !== '1.0.0') {
+  if (value.schema_version !== AROD_SCHEMA_VERSION) {
     throw new ArodParseError('invalid_schema', `Unsupported schema_version: ${String(value.schema_version)}`);
   }
 
   const metadata = parseMetadata(value.metadata);
   const executiveSummary = requireString(value.executive_summary, 'executive_summary');
   const chapters = parseChapters(value.chapters);
+  const source = parseSource(value.source);
 
-  return { schema_version: '1.0.0', metadata, executive_summary: executiveSummary, chapters };
+  return {
+    schema_version: AROD_SCHEMA_VERSION,
+    metadata,
+    executive_summary: executiveSummary,
+    chapters,
+    ...(source ? { source } : {}),
+  };
+}
+
+/** Provenance is optional and advisory; malformed values are dropped, never trusted. */
+function parseSource(value: unknown): ArodSource | undefined {
+  if (!isRecord(value)) return undefined;
+
+  const source: ArodSource = {};
+  if (typeof value.docs_ref === 'string' && /^[a-f0-9]{40}$/.test(value.docs_ref)) {
+    source.docs_ref = value.docs_ref;
+  }
+  if (typeof value.docs_updated_at === 'string' && !Number.isNaN(Date.parse(value.docs_updated_at))) {
+    source.docs_updated_at = value.docs_updated_at;
+  }
+  if (isRecord(value.ownership)) {
+    const path = typeof value.ownership.path === 'string' ? value.ownership.path : '';
+    const sha256 = typeof value.ownership.sha256 === 'string' ? value.ownership.sha256 : '';
+    if (/^[A-Za-z0-9._-]{1,120}$/.test(path) && /^[a-f0-9]{64}$/.test(sha256)) {
+      source.ownership = { path, sha256 };
+    }
+  }
+
+  return Object.keys(source).length > 0 ? source : undefined;
 }
 
 function parseMetadata(value: unknown): ArodDocument['metadata'] {
@@ -71,6 +102,9 @@ function parseMetadata(value: unknown): ArodDocument['metadata'] {
     updated_at: requireString(value.updated_at, 'metadata.updated_at'),
     tags: Array.isArray(value.tags) ? value.tags.filter((tag): tag is string => typeof tag === 'string').slice(0, 20) : [],
     ...(typeof value.description === 'string' ? { description: value.description } : {}),
+    ...(typeof value.lead === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(value.lead)
+      ? { lead: value.lead }
+      : {}),
   };
 }
 

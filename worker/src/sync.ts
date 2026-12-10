@@ -20,6 +20,8 @@ export interface SyncEngineOptions {
   docs: DocStore;
   intervalSeconds: number;
   maxRepos: number;
+  /** When true, a manifest without a bound ownership record is rejected. */
+  requireOwnership?: boolean;
   now?: () => Date;
 }
 
@@ -184,6 +186,13 @@ export class SyncEngine {
       );
     }
 
+    const ownershipSha256 = document.source?.ownership?.sha256 ?? null;
+    if (this.options.requireOwnership && !ownershipSha256) {
+      throw new Error(
+        'manifest declares no ownership record (source.ownership.sha256); add alri-responsibility.arord and recompile',
+      );
+    }
+
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const pinnedUrl = await this.pinnedManifestUrl(repository, this.options.api.rawUrl(repository.full_name, repository.default_branch), warnings);
     const ref = refFromUrl(pinnedUrl);
@@ -217,6 +226,9 @@ export class SyncEngine {
       sha256,
       ref,
       updated_at: document.metadata.updated_at,
+      lead: document.metadata.lead ?? null,
+      ownership_sha256: ownershipSha256,
+      docs_updated_at: document.source?.docs_updated_at ?? null,
     };
 
     this.previous.set(repository.full_name, entry);

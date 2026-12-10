@@ -9,7 +9,7 @@
 <h1 align="center">opendocs.web</h1>
 <p align="center"><em>Public documentation portal for every ALRI GROUP open-source project, organized by division and verified in the browser with SHA-256.</em></p>
 
-> **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLR
+> **Company:** ALRI Group | **Division:** ALRI Development | **Team:** Core Infrastructure | **Lead:** @alexsanderalri | **License:** ARGLR
 > **Tags:** opendocs, portal, arwe, react, vue, documentation, backend-first
 
 ---
@@ -34,6 +34,12 @@ The portal is **English only (`en-US`)** and needs no authentication, cookies or
   so `connect-src 'self'` is sufficient and the portal survives GitHub outages.
 - **Integrity gate**: document hash comparison (constant-time, Web Crypto) happens before
   `JSON.parse`; a mismatch discards the payload and shows a dedicated integrity page.
+- **Declared ownership**: every document carries the accountable lead, maintainer team and the
+  digest of the repository's `alri-responsibility.arord`. The worker refuses to index a manifest
+  without one (`OPENDOCS_REQUIRE_OWNERSHIP=1` by default).
+- **Credits and provenance**: a closing panel with asset owner, division, team, lead, the
+  documentation commit, the document digest and the bound ownership record. Contributors are
+  resolved on GitHub and opened as a link, so the portal still contacts no third-party origin.
 - **Sovereign Monochrome** design tokens (dark default, light toggle) aligned with the other
   ALRI `.web` repositories.
 - **ARWE-compatible bundle**: single `main.js` + `main.css`, no inline scripts or styles.
@@ -65,8 +71,10 @@ npm run demo
 ```
 
 It compiles **every local ALRI GROUP repository that has a README** into `dev/corpus/*.arod`
-(19 projects across two divisions), starts a GitHub simulator (org listing, refs, raw bytes with
-ETags) and the real worker pointed at it. Private, archived and manifest-less decoy repositories
+(19 projects), starts a GitHub simulator (org listing, refs, raw bytes with ETags) and the real
+worker pointed at it. Repositories that have not committed their own
+`alri-responsibility.arord` get a generated fixture under `dev/ownership/<repo>/`, parsed by the
+real strict grammar, so the demo never edits third-party repositories. Private, archived and manifest-less decoy repositories
 are served too, so the filtering path is visible.
 Nothing leaves the machine and no token is required.
 
@@ -92,6 +100,7 @@ Worker environment (see `.env.template`):
 | `OPENDOCS_GITHUB_TOKEN` | — | Fine-grained PAT, public repositories read-only. |
 | `OPENDOCS_ORG` | `alrigroup` | Organization scanned every cycle. |
 | `OPENDOCS_SYNC_INTERVAL_MS` | `60000` | Polling interval (minimum 30 s). |
+| `OPENDOCS_REQUIRE_OWNERSHIP` | `1` | Rejects manifests without a bound `alri-responsibility.arord`. Set `0` only during a migration window. |
 | `OPENDOCS_PORT` | `9680` | Internal API port (bound to `127.0.0.1`). |
 | `OPENDOCS_DATA_DIR` | `data` | Atomic index cache directory. |
 | `OPENDOCS_MAX_REPOS` | `200` | Upper bound of repositories per sync. |

@@ -19,6 +19,8 @@ export interface WorkerConfig {
   schemaDir: string;
   requestTimeoutMs: number;
   maxRepos: number;
+  /** Enforcement switch for alri-responsibility.arord; off only during migration. */
+  requireOwnership: boolean;
   endpoints: GitHubEndpoints;
 }
 
@@ -37,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
   );
   const requestTimeoutMs = parseInteger(env.OPENDOCS_REQUEST_TIMEOUT_MS, 10_000, 1_000, 60_000, 'OPENDOCS_REQUEST_TIMEOUT_MS');
   const maxRepos = parseInteger(env.OPENDOCS_MAX_REPOS, 200, 1, 1_000, 'OPENDOCS_MAX_REPOS');
+  const requireOwnership = parseBoolean(env.OPENDOCS_REQUIRE_OWNERSHIP, true, 'OPENDOCS_REQUIRE_OWNERSHIP');
 
   const org = (env.OPENDOCS_ORG ?? 'alrigroup').trim();
   if (!/^[A-Za-z0-9-]{1,39}$/.test(org)) {
@@ -58,6 +61,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
     schemaDir: resolve(env.OPENDOCS_SCHEMA_DIR ?? fileURLToPath(new URL('../schema', import.meta.url))),
     requestTimeoutMs,
     maxRepos,
+    requireOwnership,
     endpoints: resolveEndpoints(env),
   };
 }
@@ -116,4 +120,13 @@ function parseInteger(
     throw new Error(`${name} must be between ${min} and ${max}.`);
   }
   return value;
+}
+
+/** Accepts only the documented spellings, so a typo cannot silently disable a gate. */
+function parseBoolean(raw: string | undefined, fallback: boolean, name: string): boolean {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const value = raw.trim().toLowerCase();
+  if (value === '1' || value === 'true' || value === 'yes') return true;
+  if (value === '0' || value === 'false' || value === 'no') return false;
+  throw new Error(`${name} must be one of: 1, 0, true, false, yes, no.`);
 }

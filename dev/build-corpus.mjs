@@ -12,9 +12,10 @@
  * compiled with the real `opendocs-compiler` CLI and pinned to its current commit, so the
  * manifests, source references and hashes come from the same code path used in CI.
  *
- * Repositories that have not adopted the ownership header yet are compiled with explicit
- * `--division/--team/--license` overrides; the header always wins when present. `corpus.json`
- * then describes the simulated organization, including decoy repositories (private / archived /
+ * Repositories that already ship `alri-responsibility.arord` use it as-is. The rest get a
+ * generated fixture under `dev/ownership/<repo>/`, parsed by the real strict grammar, so the
+ * demo never edits third-party repositories and never bypasses validation. `corpus.json` then
+ * describes the simulated organization, including decoy repositories (private / archived /
  * manifest-less) that the worker must refuse to index.
  */
 
@@ -22,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -33,14 +34,11 @@ const CLI = join(COMPILER_DIR, 'dist', 'cli.js');
 const ORG = 'alrigroup';
 
 const DEFAULT_DIVISION = 'ALRI Development';
-const DEFAULT_TEAM = 'Core Infrastructure';
+const DEFAULT_TEAM_SLUG = 'core-infrastructure';
+const DEFAULT_TEAM_NAME = 'Core Infrastructure';
+const DEMO_LEAD = process.env.OPENDOCS_DEMO_LEAD ?? 'alexsanderalri';
+const OWNERSHIP_DIR = join(HERE, 'ownership');
 const EXCLUDED = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'tmp', 'temp']);
-
-/** Divisions differ per project family; the header still wins when a repository defines one. */
-function divisionFor(name) {
-  if (name.startsWith('argonge')) return 'ALRI Games';
-  return DEFAULT_DIVISION;
-}
 
 function licenseFor(name) {
   return name.endsWith('.web') ? 'ARGLR' : 'ARGLP';
@@ -86,7 +84,43 @@ if (!existsSync(CLI)) {
 }
 
 rmSync(CORPUS_DIR, { recursive: true, force: true });
+rmSync(OWNERSHIP_DIR, { recursive: true, force: true });
 mkdirSync(CORPUS_DIR, { recursive: true });
+mkdirSync(OWNERSHIP_DIR, { recursive: true });
+
+const { stringifyArord } = await import(pathToFileURL(join(COMPILER_DIR, 'dist', 'core', 'arord.js')).href);
+
+/**
+ * Repositories that already ship a committed record keep it. The rest get a generated
+ * fixture under dev/ownership/<repo>/ so the demo can exercise the strict parser without
+ * editing third-party repositories. The manifest records the basename it hashed, so the
+ * fixture is never mistaken for a committed declaration.
+ */
+function resolveOwnership(source) {
+  const committed = join(source.dir, 'alri-responsibility.arord');
+  if (existsSync(committed)) return { path: committed, generated: false };
+
+  const directory = join(OWNERSHIP_DIR, source.name);
+  mkdirSync(directory, { recursive: true });
+  const path = join(directory, 'alri-responsibility.arord');
+  writeFileSync(
+    path,
+    stringifyArord({
+      repository: source.name,
+      company: 'ALRI Group',
+      division: DEFAULT_DIVISION,
+      license: licenseFor(source.name),
+      team: DEFAULT_TEAM_SLUG,
+      teamName: DEFAULT_TEAM_NAME,
+      lead: DEMO_LEAD,
+      maintainers: [DEMO_LEAD],
+      reviewers: [],
+      note: 'Demo fixture: this repository has not committed its own record yet.',
+    }),
+    'utf8',
+  );
+  return { path, generated: true };
+}
 
 const repositories = [];
 const skipped = [];
@@ -97,6 +131,7 @@ for (const source of discoverRepositories()) {
   mkdirSync(dirname(outFile), { recursive: true });
 
   const sha = commitOf(source.dir);
+  const ownership = resolveOwnership(source);
 
   try {
     run(process.execPath, [
@@ -110,12 +145,8 @@ for (const source of discoverRepositories()) {
       sha,
       '--repository',
       source.name,
-      '--division',
-      divisionFor(source.name),
-      '--team',
-      DEFAULT_TEAM,
-      '--license',
-      licenseFor(source.name),
+      '--ownership',
+      relative(ROOT, ownership.path),
       '--quiet',
     ]);
   } catch (error) {
@@ -145,6 +176,10 @@ for (const source of discoverRepositories()) {
     manifest: manifestPath,
     division: manifest.metadata.division,
     team: manifest.metadata.team,
+    lead: manifest.metadata.lead ?? null,
+    ownership_path: manifest.source?.ownership?.path ?? null,
+    ownership_sha256: manifest.source?.ownership?.sha256 ?? null,
+    docs_updated_at: manifest.source?.docs_updated_at ?? null,
     version: manifest.metadata.version,
     license: manifest.metadata.license,
     bytes: bytes.byteLength,

@@ -8,6 +8,7 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import type { ArodDocument, DocumentState, IndexRepository } from '../../types/arod';
 import { BlockStreamHost } from '../vue/BlockStreamHost';
+import { CreditsPanel } from './CreditsPanel';
 import { DocumentCover } from './DocumentCover';
 import { ExecutiveSummary } from './ExecutiveSummary';
 import { TableOfContents } from './TableOfContents';
@@ -126,6 +127,8 @@ export function DocumentPage({ entry, state, onRetry }: DocumentPageProps) {
           })}
         </section>
       ))}
+
+      <CreditsPanel entry={entry} document={document} sha256={state.sha256} />
     </article>
   );
 }

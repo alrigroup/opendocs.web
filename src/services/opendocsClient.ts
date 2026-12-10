@@ -187,7 +187,25 @@ function normalizeRepository(value: unknown, divisionId: string, divisionName: s
     sha256,
     ref: asString(value.ref) ?? 'main',
     updated_at: asString(value.updated_at) ?? new Date(0).toISOString(),
+    lead: normalizeHandle(value.lead),
+    ownership_sha256: normalizeDigest(value.ownership_sha256),
+    docs_updated_at: normalizeInstant(value.docs_updated_at),
   };
+}
+
+function normalizeHandle(value: unknown): string | null {
+  const handle = asString(value)?.replace(/^@+/, '');
+  return handle && /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(handle) ? handle : null;
+}
+
+function normalizeDigest(value: unknown): string | null {
+  const digest = asString(value)?.toLowerCase();
+  return digest && SHA256.test(digest) ? digest : null;
+}
+
+function normalizeInstant(value: unknown): string | null {
+  const instant = asString(value);
+  return instant && !Number.isNaN(Date.parse(instant)) ? new Date(instant).toISOString() : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

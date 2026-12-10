@@ -82,6 +82,13 @@ CI gate: `npm run check` + `npm test` + `npm run build:worker` + `npm run build:
    re-serialize it, or the client digest check breaks.
 10. Local simulator access requires `OPENDOCS_ALLOW_LOCAL_SOURCE=1` and a loopback origin.
     Never weaken this to an environment variable alone.
+11. `README.md`'s ownership line and `CODEOWNERS` are **generated** from
+    `alri-responsibility.arord` by `opendocs-compiler ownership write`. Never hand-edit them, and
+    never introduce a second writable copy of the same data.
+12. Manifests must be `schema_version: "1.1.0"` and carry `source.ownership.sha256`. A repository
+    without a bound ownership record is not indexed while `OPENDOCS_REQUIRE_OWNERSHIP=1`.
+13. Credits may only render values from the digest-verified manifest or the worker index. Never
+    fetch GitHub from the browser: contributors stay an outbound link.
 
 ---
 

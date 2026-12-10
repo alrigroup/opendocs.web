@@ -17,7 +17,7 @@ const validator = new ManifestValidator(SCHEMA_DIR);
 
 function manifest(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
-    schema_version: '1.0.0',
+    schema_version: '1.1.0',
     metadata: {
       repository: 'example',
       title: 'Example',
@@ -28,9 +28,16 @@ function manifest(overrides: Record<string, unknown> = {}): string {
       status: 'stable',
       updated_at: '2026-12-10T12:00:00.000Z',
       tags: [],
+      lead: 'alexsanderalri',
       ...(overrides.metadata as Record<string, unknown> | undefined),
     },
     executive_summary: 'Summary.',
+    source: {
+      docs_ref: 'b'.repeat(40),
+      docs_updated_at: '2026-12-10T11:00:00.000Z',
+      ownership: { path: 'alri-responsibility.arord', sha256: 'c'.repeat(64) },
+      ...(overrides.source as Record<string, unknown> | undefined),
+    },
     chapters: [
       {
         id: 'chapter',
@@ -95,13 +102,19 @@ class FakeApi implements GitHubApi {
   }
 }
 
-function engine(api: GitHubApi, docs: DocStore, intervalSeconds = 60): SyncEngine {
+function engine(
+  api: GitHubApi,
+  docs: DocStore,
+  intervalSeconds = 60,
+  options: { requireOwnership?: boolean } = {},
+): SyncEngine {
   return new SyncEngine({
     api,
     validator,
     docs,
     intervalSeconds,
     maxRepos: 100,
+    ...options,
     now: () => new Date('2026-12-10T16:00:00.000Z'),
   });
 }
@@ -145,6 +158,11 @@ describe('SyncEngine', () => {
     });
     expect(repositories[0]).not.toHaveProperty('arod_raw_url');
     expect(repositories[0].sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(repositories[0]).toMatchObject({
+      lead: 'alexsanderalri',
+      ownership_sha256: 'c'.repeat(64),
+      docs_updated_at: '2026-12-10T11:00:00.000Z',
+    });
 
     // The full document is cached and byte-identical to the manifest GitHub served.
     const cached = docs.get('alri-development', 'example');
@@ -155,6 +173,40 @@ describe('SyncEngine', () => {
     expect(api.calls.some((call) => call.includes('alrigroup/secret'))).toBe(false);
     expect(api.calls.some((call) => call.includes('alrigroup/old'))).toBe(false);
     expect(result.stats).toMatchObject({ scanned: 4, indexed: 1, skipped: 3 });
+  });
+
+  it('rejects a manifest without a bound ownership record when enforcement is on', async () => {
+    const document = JSON.parse(manifest()) as Record<string, unknown>;
+    delete document.source;
+
+    const api = new FakeApi(
+      [repo()],
+      new Map([['alrigroup/example', { body: JSON.stringify(document), etag: '"m1"' }]]),
+    );
+    const docs = new DocStore();
+    const result = await engine(api, docs, 60, { requireOwnership: true }).run();
+
+    expect(result.stats.errors).toBe(1);
+    expect(result.payload.divisions).toHaveLength(0);
+    expect(result.warnings[0]).toContain('no ownership record');
+    expect(docs.count()).toBe(0);
+  });
+
+  it('indexes an unclaimed manifest when enforcement is off', async () => {
+    const document = JSON.parse(manifest()) as Record<string, unknown>;
+    delete document.source;
+
+    const api = new FakeApi(
+      [repo()],
+      new Map([['alrigroup/example', { body: JSON.stringify(document), etag: '"m1"' }]]),
+    );
+    const result = await engine(api, new DocStore(), 60, { requireOwnership: false }).run();
+
+    expect(result.stats.indexed).toBe(1);
+    expect(result.payload.divisions[0].repositories[0]).toMatchObject({
+      ownership_sha256: null,
+      lead: 'alexsanderalri',
+    });
   });
 
   it('reuses the cached entry and document on HTTP 304', async () => {
@@ -181,7 +233,7 @@ describe('SyncEngine', () => {
   it('rejects manifests that fail schema validation', async () => {
     const api = new FakeApi(
       [repo()],
-      new Map([['alrigroup/example', { body: JSON.stringify({ schema_version: '1.0.0' }), etag: '"m1"' }]]),
+      new Map([['alrigroup/example', { body: JSON.stringify({ schema_version: '1.1.0' }), etag: '"m1"' }]]),
     );
 
     const result = await engine(api, new DocStore()).run();

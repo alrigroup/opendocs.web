@@ -18,7 +18,7 @@ import { createApiServer } from '../src/server.js';
 import type { IndexPayload } from '../src/types.js';
 
 const DOCUMENT_JSON = JSON.stringify({
-  schema_version: '1.0.0',
+  schema_version: '1.1.0',
   metadata: {
     repository: 'example',
     title: 'Example',
@@ -60,6 +60,9 @@ function payload(): IndexPayload {
             sha256: DOCUMENT_SHA,
             ref: 'deadbeef',
             updated_at: '2026-12-10T12:00:00.000Z',
+            lead: 'alexsanderalri',
+            ownership_sha256: 'c'.repeat(64),
+            docs_updated_at: '2026-12-10T11:00:00.000Z',
           },
         ],
       },
@@ -151,7 +154,7 @@ describe('internal API', () => {
 
     const body = await response.text();
     expect(digest(body)).toBe(DOCUMENT_SHA);
-    expect(JSON.parse(body)).toMatchObject({ schema_version: '1.0.0' });
+    expect(JSON.parse(body)).toMatchObject({ schema_version: '1.1.0' });
   });
 
   it('returns 304 for a document when If-None-Match matches', async () => {

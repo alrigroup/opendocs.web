@@ -99,6 +99,17 @@ describe('fetchDocument', () => {
     expect(new TextDecoder('utf-8', { ignoreBOM: true }).decode(result.raw)).toBe(body);
   });
 
+  it('fails closed with a readable failure when Web Crypto is unavailable', async () => {
+    const digest = await sha256Hex(new TextEncoder().encode(DOCUMENT_BODY));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(DOCUMENT_BODY, { status: 200 })));
+    vi.stubGlobal('crypto', {});
+
+    await expect(fetchDocument(entry(digest))).rejects.toMatchObject({
+      name: 'IntegrityError',
+      failure: 'crypto_unavailable',
+    });
+  });
+
   it('rejects a hash mismatch without parsing the payload', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(DOCUMENT_BODY, { status: 200 })));
 

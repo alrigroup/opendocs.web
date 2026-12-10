@@ -6,6 +6,7 @@
  */
 
 @import "tailwindcss";
+@import "./fonts.css";
 
 /* The theme is class-based (`html.dark` / `html.light`), not a media query. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -45,7 +46,7 @@
     --text-primary: #f4f4f5;
     --text-body: #d4d4d8;
     --text-muted: #a1a1aa;
-    --text-faint: #71717a;
+    --text-faint: #8b8b93;
 
     --line: rgba(255, 255, 255, 0.10);
     --line-strong: rgba(255, 255, 255, 0.18);
@@ -188,6 +189,12 @@
   .card-lift:hover {
     transform: translateY(-3px);
     box-shadow: var(--shadow-soft);
+  }
+
+  .doc-prose {
+    /* Long unbroken URLs and identifiers must wrap instead of widening the
+       page on narrow viewports. */
+    overflow-wrap: break-word;
   }
 
   .doc-prose p {

@@ -71,7 +71,13 @@ export function Footer({ theme }: FooterProps) {
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 font-mono text-[10px] text-faint sm:px-6">
           <p>© 2026 ALRI GROUP and its affiliates.</p>
-          <p>Open source under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).</p>
+          <p>
+            Open source under the{' '}
+            <a href="/LICENSE.txt" className="underline decoration-line-strong underline-offset-2 transition-colors hover:text-strong">
+              ARGLP (ALRI GROUP LICENSE PERMISSIVE)
+            </a>
+            .
+          </p>
         </div>
       </div>
     </footer>

@@ -14,6 +14,7 @@ import {
   type ExportFormat,
 } from '../../export/documentExport';
 import { downloadBlob, printDocument } from '../../export/download';
+import { useDialog } from '../../hooks/useDialog';
 import type { ArodDocument, IndexRepository } from '../../types/arod';
 import { cn } from '../../utils/cn';
 
@@ -76,7 +77,7 @@ export function ExportModal({ open, entry, document, sha256, raw, onClose }: Exp
   const [error, setError] = useState('');
   const [result, setResult] = useState<{ filename: string; size: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useDialog(open, onClose);
 
   const reset = useCallback(() => {
     abortRef.current = null;
@@ -91,36 +92,13 @@ export function ExportModal({ open, entry, document, sha256, raw, onClose }: Exp
   useEffect(() => {
     if (!open) return;
     reset();
-    const handle = window.setTimeout(() => closeRef.current?.focus(), 40);
-    return () => window.clearTimeout(handle);
   }, [open, reset]);
-
-  useEffect(() => {
-    if (!open) return;
-    const previous = window.document.body.style.overflow;
-    window.document.body.style.overflow = 'hidden';
-    return () => {
-      window.document.body.style.overflow = previous;
-    };
-  }, [open]);
 
   const close = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
     onClose();
   }, [onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, close]);
 
   const run = useCallback(
     async (format: ExportChoice) => {
@@ -194,6 +172,7 @@ export function ExportModal({ open, entry, document, sha256, raw, onClose }: Exp
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex animate-fade items-start justify-center overflow-y-auto bg-black/60 px-4 py-10 backdrop-blur-sm print:hidden sm:items-center sm:py-0"
       role="dialog"
       aria-modal="true"
@@ -213,7 +192,6 @@ export function ExportModal({ open, entry, document, sha256, raw, onClose }: Exp
             </p>
           </div>
           <button
-            ref={closeRef}
             type="button"
             onClick={close}
             aria-label="Close export"

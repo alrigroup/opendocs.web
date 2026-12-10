@@ -5,7 +5,7 @@
  * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 
@@ -47,6 +47,10 @@ if (inlineStyle) throw new Error('main.arhtml contains an inline <style> block (
 if (!referencesBundle) throw new Error('main.arhtml must reference /main.js and /main.css.');
 
 writeFileSync(arweEntryPath, html, 'utf8');
+
+// The footer links to the license. ARWE only serves what is inside the bundle, so the
+// root LICENSE has to be copied into dist/ as a text file the browser can open.
+copyFileSync(resolve('LICENSE'), join(distDirectory, 'LICENSE.txt'));
 
 const sizeKb = (path) => `${(readFileSync(path).byteLength / 1024).toFixed(1)} kB`;
 console.log('ARWE bundle ready:');

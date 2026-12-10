@@ -57,6 +57,12 @@ const MESSAGES: Record<string, { title: string; detail: string; icon: 'shield' |
     detail: 'The portal could not reach the documentation service. Check your connection and try again.',
     icon: 'warning',
   },
+  crypto_unavailable: {
+    title: 'Secure connection required',
+    detail:
+      'This browser cannot compute SHA-256 in the current context, so the document cannot be verified. Open the portal over HTTPS (or on localhost) and try again.',
+    icon: 'shield',
+  },
 };
 
 export function IntegrityErrorPage({ entry, state, onRetry }: IntegrityErrorPageProps) {

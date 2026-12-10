@@ -7,6 +7,7 @@
 
 import { Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDialog } from '../../hooks/useDialog';
 import { repositoryHref } from '../../hooks/useHashRoute';
 import type { ArodDocument, IndexPayload, IndexRepository } from '../../types/arod';
 
@@ -36,21 +37,12 @@ export function SearchModal({
 }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useDialog(open, onClose);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
-    inputRef.current?.focus();
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
 
   const results = useMemo<Result[]>(() => {
     if (!open) return [];
@@ -91,6 +83,7 @@ export function SearchModal({
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex animate-fade items-start justify-center bg-black/60 px-4 pt-24 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"

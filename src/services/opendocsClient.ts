@@ -7,7 +7,7 @@
 
 import type { ArodDocument, IndexDivision, IndexPayload, IndexRepository, IntegrityFailure } from '../types/arod';
 import { ArodParseError, parseArodDocument } from '../utils/arod';
-import { constantTimeHexEqual, sha256Hex } from '../utils/crypto';
+import { constantTimeHexEqual, isWebCryptoAvailable, sha256Hex } from '../utils/crypto';
 
 export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 const INDEX_ENDPOINT = '/arapi/opendocs/index.json';
@@ -100,6 +100,13 @@ export async function fetchDocument(
   const buffer = await response.arrayBuffer();
   if (buffer.byteLength > MAX_DOCUMENT_BYTES) {
     throw new IntegrityError('too_large', 'Document exceeds the 5 MiB limit.');
+  }
+
+  if (!isWebCryptoAvailable()) {
+    throw new IntegrityError(
+      'crypto_unavailable',
+      'The browser does not expose Web Crypto in this context, so the digest cannot be verified.',
+    );
   }
 
   const digest = await sha256Hex(buffer);

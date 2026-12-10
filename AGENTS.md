@@ -96,6 +96,17 @@ CI gate: `npm run check` + `npm test` + `npm run build:worker` + `npm run build:
 15. Exports are generated in the browser. `fetchDocument` must keep the verified `Uint8Array` so
     the `.arod` download stays byte-identical; never rebuild it with `JSON.stringify`. No export
     may call a worker route, and no conversion may be moved server-side.
+16. Fonts are self-hosted: exactly the WOFF2 files in `public/fonts/`, declared by `src/fonts.css`
+    with their OFL license text. Never reintroduce Google Fonts, a font CDN or a preconnect; the
+    page must make no third-party request.
+17. The strict CSP is injected at build time by the Vite plugin, never hard-coded in `index.html`
+    (Vite dev needs inline React Refresh). If a new origin is required, update `vite.config.ts` and
+    `DOCS.md` together; do not widen `script-src` or `style-src`.
+18. Search and export dialogs must use `src/hooks/useDialog.ts` (focus trap, Escape, scroll lock,
+    focus restore) and the shell must stay `inert` while they are open. The skip link targeting
+    `#main-content` is part of the contract. New top-level `public/` assets must also be added to
+    ARWE's static section list (`core/arwe_builder.c`) and its content-type map
+    (`core/arwe_server.c`).
 
 ---
 

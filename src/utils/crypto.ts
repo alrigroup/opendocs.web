@@ -7,6 +7,15 @@
 
 const HEX64 = /^[a-f0-9]{64}$/;
 
+/**
+ * Web Crypto is only exposed in secure contexts (HTTPS or localhost). Without it the
+ * portal cannot verify a digest, so callers must fail with a readable message instead
+ * of a TypeError from `crypto.subtle.digest`.
+ */
+export function isWebCryptoAvailable(): boolean {
+  return typeof globalThis.crypto?.subtle?.digest === 'function';
+}
+
 /** SHA-256 of raw bytes using the native Web Crypto API. */
 export async function sha256Hex(data: ArrayBuffer | Uint8Array): Promise<string> {
   const view = data instanceof Uint8Array ? data : new Uint8Array(data);

@@ -49,6 +49,17 @@ The portal is **English only (`en-US`)** and needs no authentication, cookies or
 - **Sovereign Monochrome** design tokens (dark default, light toggle) aligned with the other
   ALRI `.web` repositories, with semantic surfaces, translucent headers and motion that respects
   `prefers-reduced-motion`.
+- **Self-hosted typography**: Space Grotesk, Syne and JetBrains Mono ship as three OFL variable
+  WOFF2 files inside the bundle. The page makes no Google Fonts request and no third-party
+  connection.
+- **Accessible dialogs**: search and export share one focus-trapping dialog hook (Escape, Tab
+  wrap, scroll lock, focus restore), and the application shell is `inert` while a dialog is open.
+  A visible-on-focus skip link targets the main content.
+- **Social and install metadata**: Open Graph/Twitter card (`og.png`) and `apple-touch-icon.png`
+  are generated locally and served from the same origin.
+- **Strict production CSP**: a Vite plugin injects the Content-Security-Policy meta tag at build
+  time, so the shipped bundle enforces `default-src 'self'` (the dev server keeps its own policy
+  for React Refresh).
 - **ARWE-compatible bundle**: single `main.js` + `main.css`, no inline scripts or styles.
 
 ## Requirements & Building

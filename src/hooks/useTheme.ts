@@ -28,6 +28,10 @@ export function useTheme(): { theme: Theme; toggleTheme: () => void } {
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
     root.classList.toggle('light', theme === 'light');
+    // The browser chrome should follow the theme the user picked, not the OS default.
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#000000' : '#fafafa');
     try {
       window.localStorage.setItem(STORAGE_KEY, theme);
     } catch {

@@ -117,6 +117,8 @@ and the sidebar, table of contents, section navigation and cover link all genera
 | Document, mobile | The hamburger opens a drawer (`top-[4.75rem]`, `inert` while closed) with the full division/repository tree, the current document outline and an "All projects" link. |
 | Header | Translucent semantic surface (`--bg-panel`, 18 px backdrop blur), compacting on scroll, brand lockup on the left, breadcrumb inside a document. |
 | Motion | Route-level fade-up, staggered cards, card lift, arrow/icon transitions, theme icon pop, drawer slide and a scroll-linked reading-progress line. Every animation is disabled by the existing `prefers-reduced-motion` rule. |
+| Dialogs | Search and export use `src/hooks/useDialog.ts`: initial focus, Tab/Shift+Tab wrap, Escape to close, body scroll lock and focus restoration to the trigger. The application shell is `inert` (and `aria-hidden` through it) while a dialog is open. |
+| Keyboard | A skip link is the first focusable element and jumps to `#main-content` (`tabIndex={-1}`). Theme and dialog controls expose `aria-label`/`aria-expanded` and honour reduced motion. |
 
 ### 3.7 Exports
 
@@ -163,6 +165,32 @@ Two invariants:
    stays intact and credits cannot leak a request to GitHub.
 2. **No client-side guessing.** A document whose index entry has `ownership_sha256: null` renders
    an `Unclaimed` badge and `not declared` for the lead instead of inventing a value.
+
+### 3.9 Typography, icons and static assets
+
+`public/fonts/` contains one variable WOFF2 per family plus its OFL license text:
+
+| File | Family | Approx. size |
+| :--- | :--- | :--- |
+| `fonts/space-grotesk.woff2` | Space Grotesk (UI) | 22 kB |
+| `fonts/syne.woff2` | Syne (display) | 34 kB |
+| `fonts/jetbrains-mono.woff2` | JetBrains Mono | 23 kB |
+
+`src/fonts.css` declares the three `@font-face` rules with `font-display: swap`; `src/index.css`
+imports it before the tokens. The old Google Fonts `<link>`/preconnect tags are gone, so the
+portal makes no cross-origin request and the strict CSP also covers fonts (`font-src 'self'`).
+Keep the license files when adding or replacing a family.
+
+`public/og.png` (1200×630) backs `og:image`/`twitter:image`; `public/apple-touch-icon.png`
+(180×180) backs the iOS home-screen icon; `public/favicon.svg` remains the tab icon.
+`og:image:width`, `og:image:height` and `og:image:alt` are declared so crawlers can render the
+card without guessing. `public/robots.txt` and `public/sitemap.xml` stay at the repository root of
+`public/`.
+
+ARWE packs a fixed set of static section names (`core/arwe_builder.c`). When a new top-level
+asset is added under `public/`, add it to that list in the ARWE repository and register a content
+type in `core/arwe_server.c` (PNG and WOFF2 are now mapped). `node rebuild.mjs` also copies the
+root `LICENSE` to `dist/LICENSE.txt` so the footer's ARGLP link works from inside the bundle.
 
 ---
 
@@ -315,10 +343,14 @@ that requires signed manifests (future work).
 `config.arwe` declares `opendocs-web` on `127.0.0.1:3016`, host `opendocs.alrigroup.com` /
 `opendocs.localhost`, `route.path=/*`, and the single `[unit:main]` bundle.
 
-`public/robots.txt` and `public/sitemap.xml` are copied by Vite into `dist/`, so ARWE packs them as
-ordinary static sections and serves `/robots.txt` and `/sitemap.xml` from the container. The sitemap
-lists the portal root only: documents are fragment routes (`/#/docs/…`), which a crawler treats as
-the same resource. Real per-document URLs need History API routing plus an ARWE fallback route.
+Vite copies `public/` into `dist/`, so ARWE packs `robots.txt`, `sitemap.xml`, `favicon.svg`,
+`og.png`, `apple-touch-icon.png`, the three `fonts/*.woff2` files and their OFL licenses as ordinary
+static sections. `node rebuild.mjs` adds `dist/LICENSE.txt` for the footer link. ARWE serves all of
+them from the container with the matching content type (`font/woff2`, `image/png`, `text/plain`).
+
+The sitemap lists the portal root only: documents are fragment routes (`/#/docs/…`), which a
+crawler treats as the same resource. Real per-document URLs need History API routing plus an ARWE
+fallback route.
 
 ### 6.2 ARWS
 
@@ -335,16 +367,27 @@ the raw bytes).
 
 ### 6.3 Content-Security-Policy
 
-The browser now needs only same-origin connectivity:
+The browser needs only same-origin connectivity:
 
 ```text
+default-src 'self';
+script-src 'self';
+style-src 'self' 'unsafe-inline';
+font-src 'self';
+img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.alrigroup.com;
 connect-src 'self';
-img-src 'self' data: https://raw.githubusercontent.com https://cdn.alrigroup.com;
+media-src 'self';
+object-src 'none';
+base-uri 'self';
+form-action 'none';
 ```
 
-ARWE currently injects a permissive policy in `core/arwe_server.c`
-(`'unsafe-inline'`, `'unsafe-eval'`, `connect-src https:`). The gateway profile must override it on
-staging before go-live; this repository cannot change that C header.
+`vite.config.ts` injects that policy as a `<meta http-equiv="Content-Security-Policy">` tag only
+for the production build. It is not committed in `index.html` because the Vite dev server needs
+inline React Refresh code; the development server therefore keeps its own relaxed policy. The
+ARWE header (`core/arwe_server.c`) is still permissive (`'unsafe-inline'`, `'unsafe-eval'`,
+`connect-src https:`), but a meta policy and a header policy are enforced together, so the stricter
+meta policy wins in the browser. The gateway header must still be tightened before go-live.
 
 ### 6.4 ALRIOS packaging
 
@@ -360,7 +403,7 @@ was not available in this environment).
 ## 7. Testing
 
 ```bash
-npm test        # 72 tests (frontend, worker, exports, delivery invariants)
+npm test        # 73 tests (frontend, worker, exports, delivery invariants)
 npm run check   # tsc (frontend + worker)
 node rebuild.mjs
 ```
@@ -376,7 +419,8 @@ Coverage:
   with the digest as `ETag`; traversal, uppercase divisions and extra segments are rejected.
 - **Store**: atomic index and document persistence, stale-digest eviction, pruning.
 - **Client**: fetches only `/arapi/opendocs/*`, verifies the digest before parsing, maps `404` to
-  `not_found`, and contains no GitHub host in its source.
+  `not_found`, reports `crypto_unavailable` when `crypto.subtle` is absent (for example on an
+  insecure origin), and contains no GitHub host in its source.
 
 ---
 
@@ -451,8 +495,10 @@ stopped the portal still renders the opened document because the browser never n
 
 1. **Schema duplication**: `worker/schema/*.json` is a copy of `opendocs-compiler/schema/*.json`.
    A CI check (or a published package) should fail when the two diverge.
-2. **ARWE default CSP** (`core/arwe_server.c`) is permissive (`'unsafe-inline'`,
-   `'unsafe-eval'`, `connect-src https:`). The gateway profile must be tightened on staging.
+2. **ARWE header CSP** (`core/arwe_server.c`) is still permissive (`'unsafe-inline'`,
+   `'unsafe-eval'`, `connect-src https:`). The build-time meta policy is stricter and is enforced
+   alongside it, but the gateway header itself should be tightened on staging so the guarantee does
+   not depend on the HTML tag.
 3. **Image delivery**: images still load from `raw.githubusercontent.com`. A future
    `GET /arapi/opendocs/assets/:division/:repo/*` cache route would remove the last client-side
    GitHub dependency and allow `img-src 'self' data:`.

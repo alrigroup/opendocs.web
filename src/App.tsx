@@ -77,7 +77,16 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      {inDocument && <ReadingProgress />}
+      <button
+        type="button"
+        onClick={() => document.getElementById('main-content')?.focus()}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:border focus:border-line-strong focus:bg-elevated focus:px-4 focus:py-2 focus:text-sm focus:text-strong focus:shadow-lg print:hidden"
+      >
+        Skip to content
+      </button>
+
+      <div id="app-shell" className="contents" inert={searchOpen || exportOpen}>
+        {inDocument && <ReadingProgress />}
 
       <CapsuleNavbar
         theme={theme}
@@ -97,8 +106,10 @@ export default function App() {
         )}
 
         <main
+          id="main-content"
+          tabIndex={-1}
           className={cn(
-            'min-w-0 flex-1 pb-16',
+            'min-w-0 flex-1 pb-16 focus:outline-none',
             inDocument ? 'mx-auto w-full max-w-4xl' : 'w-full',
           )}
         >
@@ -197,7 +208,8 @@ export default function App() {
         </div>
       </aside>
 
-      <Footer theme={theme} />
+        <Footer theme={theme} />
+      </div>
 
       {model.entry && activeDocument && model.document.status === 'verified' && model.document.sha256 && (
         <ExportModal

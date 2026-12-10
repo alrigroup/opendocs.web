@@ -117,7 +117,8 @@ export type IntegrityFailure =
   | 'hash_mismatch'
   | 'invalid_json'
   | 'invalid_schema'
-  | 'unsafe_url';
+  | 'unsafe_url'
+  | 'crypto_unavailable';
 
 export interface DocumentState {
   status: 'idle' | 'loading' | 'verified' | 'failed';

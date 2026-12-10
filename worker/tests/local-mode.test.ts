@@ -5,7 +5,7 @@
  * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { GITHUB_ENDPOINTS, GitHubClient, normalizeEndpoints } from '../src/githubApi.js';
 
@@ -71,6 +71,29 @@ describe('local simulator endpoints', () => {
     await expect(client().fetchManifest('http://127.0.0.1:9999/raw/a/b/main/alri-opendocs.arod')).rejects.toThrow(
       /untrusted host/,
     );
+  });
+});
+
+describe('live GitHub manifests', () => {
+  it('accepts the official raw origin served from the root path', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+    try {
+      const live = new GitHubClient({ org: 'alrigroup', timeoutMs: 1_000 });
+      const response = await live.fetchManifest('https://raw.githubusercontent.com/alrigroup/alrios/main/alri-opendocs.arod');
+      expect(response.status).toBe(200);
+      expect(fetchSpy).toHaveBeenCalledOnce();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('still rejects a lookalike raw host', async () => {
+    const live = new GitHubClient({ org: 'alrigroup', timeoutMs: 1_000 });
+    await expect(
+      live.fetchManifest('https://raw.githubusercontent.com.evil.test/alrigroup/alrios/main/alri-opendocs.arod'),
+    ).rejects.toThrow(/untrusted host/);
   });
 });
 

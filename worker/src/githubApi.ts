@@ -135,7 +135,8 @@ export class GitHubClient implements GitHubApi {
   async fetchManifest(url: string, etag?: string): Promise<BinaryResponse> {
     const parsed = new URL(url);
     const base = new URL(this.endpoints.raw);
-    const trusted = parsed.origin === base.origin && parsed.pathname.startsWith(`${base.pathname}/`);
+    const basePath = trimSlash(base.pathname);
+    const trusted = parsed.origin === base.origin && parsed.pathname.startsWith(`${basePath}/`);
     if (!trusted || (!this.endpoints.local && parsed.protocol !== 'https:')) {
       throw new Error(`Refusing to fetch manifest from untrusted host: ${parsed.origin}`);
     }

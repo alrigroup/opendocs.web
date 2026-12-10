@@ -8,7 +8,7 @@
     "version": "0.1.0",
     "license": "ARGLP",
     "status": "beta",
-    "updated_at": "2026-12-10T21:58:10.000Z",
+    "updated_at": "2026-12-10T22:59:34.000Z",
     "tags": [
       "opendocs",
       "portal",
@@ -862,8 +862,8 @@
     }
   ],
   "source": {
-    "docs_ref": "888d6fd8cd4cdca569f1a031eec9faddbc2ec8c3",
-    "docs_updated_at": "2026-12-10T21:58:10.000Z",
+    "docs_ref": "e1c69eeb6276478fa5985c7dea7077c97a2c0a6a",
+    "docs_updated_at": "2026-12-10T22:59:34.000Z",
     "ownership": {
       "path": "alri-responsibility.arord",
       "sha256": "e704511544bf6c56cbc4bb136cb2572a08ac8a67fe6c03bf001ebeb48be430d7"

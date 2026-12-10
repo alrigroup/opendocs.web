@@ -6,6 +6,8 @@
  */
 
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { useEffect } from 'react';
+import { repositoryHref } from '../../hooks/useHashRoute';
 import type { ArodDocument, DocumentState, IndexRepository } from '../../types/arod';
 import { BlockStreamHost } from '../vue/BlockStreamHost';
 import { CreditsPanel } from './CreditsPanel';
@@ -17,6 +19,8 @@ import { IntegrityErrorPage } from '../pages/IntegrityErrorPage';
 interface DocumentPageProps {
   entry: IndexRepository;
   state: DocumentState;
+  /** Route anchor such as `chapter-overview`, `section-setup` or `credits`. */
+  anchor?: string;
   onRetry: () => void;
 }
 
@@ -36,13 +40,19 @@ function flattenSections(document: ArodDocument): FlatSection[] {
   );
 }
 
-export function DocumentPage({ entry, state, onRetry }: DocumentPageProps) {
+export function DocumentPage({ entry, state, anchor, onRetry }: DocumentPageProps) {
+  useEffect(() => {
+    if (!anchor || state.status !== 'verified') return;
+    const target = window.document.getElementById(anchor);
+    if (target) target.scrollIntoView({ block: 'start', behavior: 'auto' });
+  }, [anchor, state.status]);
+
   if (state.status === 'loading' || state.status === 'idle') {
     return (
       <div className="space-y-4" aria-busy="true" aria-live="polite">
-        <div className="h-8 w-2/3 animate-pulse rounded bg-white/5" />
-        <div className="h-4 w-1/3 animate-pulse rounded bg-white/5" />
-        <div className="h-40 animate-pulse rounded-2xl bg-white/[0.03]" />
+        <div className="h-8 w-2/3 animate-pulse rounded bg-surface" />
+        <div className="h-4 w-1/3 animate-pulse rounded bg-surface" />
+        <div className="h-40 animate-pulse rounded-2xl bg-surface" />
         <span className="sr-only">Downloading and verifying the documentation manifest…</span>
       </div>
     );
@@ -57,18 +67,18 @@ export function DocumentPage({ entry, state, onRetry }: DocumentPageProps) {
 
   return (
     <article className="mx-auto w-full max-w-4xl space-y-10">
-      <DocumentCover entry={entry} document={document} sha256={state.sha256} />
+      <DocumentCover entry={entry} document={document} />
       <ExecutiveSummary document={document} />
-      <TableOfContents document={document} />
+      <TableOfContents divisionId={entry.division_id} repositoryName={entry.name} document={document} />
 
       {document.chapters.map((chapter) => (
         <section key={chapter.id} className="space-y-8">
-          <header id={`chapter-${chapter.id}`} className="scroll-mt-24 border-b border-white/10 pb-3">
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-zinc-600">
+          <header id={`chapter-${chapter.id}`} className="scroll-mt-24 border-b border-line pb-3">
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-faint">
               Chapter {chapter.order}
               {chapter.category ? ` · ${chapter.category}` : ''}
             </p>
-            <h2 className="mt-1 text-2xl font-semibold text-zinc-100">{chapter.title}</h2>
+            <h2 className="mt-1 text-2xl font-semibold text-strong">{chapter.title}</h2>
           </header>
 
           {chapter.sections.map((section) => {
@@ -87,9 +97,9 @@ export function DocumentPage({ entry, state, onRetry }: DocumentPageProps) {
               >
                 <h3
                   id={`section-title-${section.id}`}
-                  className="text-lg font-semibold tracking-tight text-zinc-200"
+                  className="text-lg font-semibold tracking-tight text-strong"
                 >
-                  <span className="mr-2 font-mono text-[11px] text-zinc-600">
+                  <span className="mr-2 font-mono text-[11px] text-faint">
                     {chapter.order}.{section.order}
                   </span>
                   {section.title}
@@ -100,12 +110,12 @@ export function DocumentPage({ entry, state, onRetry }: DocumentPageProps) {
                 {(previous || next) && (
                   <nav
                     aria-label={`Section navigation for ${section.title}`}
-                    className="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm"
                   >
                     {previous ? (
                       <a
-                        href={`#section-${previous.sectionId}`}
-                        className="inline-flex items-center gap-1.5 text-zinc-500 transition-colors hover:text-zinc-200"
+                        href={repositoryHref(entry.division_id, entry.name, `section-${previous.sectionId}`)}
+                        className="inline-flex items-center gap-1.5 text-faint transition-colors hover:text-strong"
                       >
                         <ArrowLeft size={14} /> {previous.title}
                       </a>
@@ -114,8 +124,8 @@ export function DocumentPage({ entry, state, onRetry }: DocumentPageProps) {
                     )}
                     {next ? (
                       <a
-                        href={`#section-${next.sectionId}`}
-                        className="inline-flex items-center gap-1.5 text-zinc-400 transition-colors hover:text-zinc-100"
+                        href={repositoryHref(entry.division_id, entry.name, `section-${next.sectionId}`)}
+                        className="inline-flex items-center gap-1.5 text-muted transition-colors hover:text-strong"
                       >
                         {next.title} <ArrowRight size={14} />
                       </a>

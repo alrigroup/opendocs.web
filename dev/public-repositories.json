@@ -1,0 +1,4 @@
+{
+  "note": "Repositories the loopback simulator exposes as public. Production reads GitHub's visibility field; the demo never guesses. Add a name here (or set OPENDOCS_DEMO_PUBLIC) to publish it in the demo.",
+  "repositories": ["opendocs-compiler", "opendocs.web"]
+}

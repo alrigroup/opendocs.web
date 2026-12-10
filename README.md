@@ -70,12 +70,14 @@ npm run demo
 # mock GitHub   http://127.0.0.1:9681
 ```
 
-It compiles **every local ALRI GROUP repository that has a README** into `dev/corpus/*.arod`
-(19 projects), starts a GitHub simulator (org listing, refs, raw bytes with ETags) and the real
-worker pointed at it. Repositories that have not committed their own
+It compiles the **public** ALRI GROUP repositories listed in `dev/public-repositories.json` into
+`dev/corpus/*.arod` (two by default), starts a GitHub simulator (org listing, refs, raw bytes with
+ETags) and the real worker pointed at it. Every other local checkout is served as a private
+repository, so the worker's own visibility filter is exercised instead of bypassed: the demo never
+invents public visibility. Repositories that have not committed their own
 `alri-responsibility.arord` get a generated fixture under `dev/ownership/<repo>/`, parsed by the
-real strict grammar, so the demo never edits third-party repositories. Private, archived and manifest-less decoy repositories
-are served too, so the filtering path is visible.
+real strict grammar, so the demo never edits third-party repositories.
+Add names to `dev/public-repositories.json` or set `OPENDOCS_DEMO_PUBLIC=a,b` to widen it.
 Nothing leaves the machine and no token is required.
 
 Only the worker talks to the simulator: the portal keeps using `/arapi/opendocs/*`, exactly like

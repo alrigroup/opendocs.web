@@ -70,25 +70,25 @@ export function IntegrityErrorPage({ entry, state, onRetry }: IntegrityErrorPage
     >
       <div className="flex items-start gap-3">
         {message.icon === 'shield' ? (
-          <ShieldX className="mt-0.5 text-rose-400" size={20} />
+          <ShieldX className="mt-0.5 text-rose-700 dark:text-rose-400" size={20} />
         ) : (
-          <AlertTriangle className="mt-0.5 text-amber-400" size={20} />
+          <AlertTriangle className="mt-0.5 text-amber-700 dark:text-amber-400" size={20} />
         )}
         <div className="space-y-2">
-          <h2 className="text-lg font-semibold text-zinc-100">{message.title}</h2>
-          <p className="text-sm text-zinc-400">{message.detail}</p>
-          <dl className="space-y-1 font-mono text-[11px] text-zinc-500">
+          <h2 className="text-lg font-semibold text-strong">{message.title}</h2>
+          <p className="text-sm text-muted">{message.detail}</p>
+          <dl className="space-y-1 font-mono text-[11px] text-faint">
             <div>
-              <dt className="inline text-zinc-600">repository: </dt>
+              <dt className="inline text-faint">repository: </dt>
               <dd className="inline">{entry.full_name}</dd>
             </div>
             <div>
-              <dt className="inline text-zinc-600">expected: </dt>
+              <dt className="inline text-faint">expected: </dt>
               <dd className="inline">{entry.sha256.slice(0, 24)}…</dd>
             </div>
             {state.detail && (
               <div>
-                <dt className="inline text-zinc-600">detail: </dt>
+                <dt className="inline text-faint">detail: </dt>
                 <dd className="inline">{state.detail}</dd>
               </div>
             )}
@@ -97,7 +97,7 @@ export function IntegrityErrorPage({ entry, state, onRetry }: IntegrityErrorPage
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-sm text-zinc-200 transition-colors hover:bg-white/5"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-sm text-strong transition-colors hover:bg-surface"
             >
               <RefreshCw size={14} /> Retry verification
             </button>
@@ -105,7 +105,7 @@ export function IntegrityErrorPage({ entry, state, onRetry }: IntegrityErrorPage
               href={entry.github_url}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:text-zinc-200"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-sm text-muted transition-colors hover:text-strong"
             >
               Inspect on GitHub
             </a>

@@ -25,6 +25,7 @@ export default function App() {
 
   const divisionId = route.kind === 'repository' ? route.divisionId : null;
   const repositoryName = route.kind === 'repository' ? route.repositoryName : null;
+  const anchor = route.kind === 'repository' ? route.anchor : undefined;
   const model = useOpenDocs(divisionId, repositoryName);
 
   const synced = model.index.status === 'ready';
@@ -43,8 +44,8 @@ export default function App() {
 
   useEffect(() => {
     setSidebarOpen(false);
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [divisionId, repositoryName]);
+    if (!anchor) window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [divisionId, repositoryName, anchor]);
 
   const closeSidebar = (): void => setSidebarOpen(false);
 
@@ -61,12 +62,12 @@ export default function App() {
       <div className="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-3 pt-6 sm:px-6">
         <aside
           className={cn(
-            'fixed inset-y-16 left-0 z-30 w-72 overflow-y-auto border-r border-white/10 bg-black/95 px-3 py-4 transition-transform duration-200 lg:sticky lg:top-20 lg:z-0 lg:block lg:h-[calc(100vh-6rem)] lg:translate-x-0 lg:border-0 lg:bg-transparent lg:px-0',
+            'fixed inset-y-16 left-0 z-30 w-72 overflow-y-auto border-r border-line bg-elevated px-3 py-4 transition-transform duration-200 lg:sticky lg:top-20 lg:z-0 lg:block lg:h-[calc(100vh-6rem)] lg:translate-x-0 lg:border-0 lg:bg-transparent lg:px-0',
             sidebarOpen ? 'translate-x-0' : '-translate-x-full',
           )}
           aria-label="Divisions and repositories"
         >
-          <p className="mb-2 px-2 font-mono text-[10px] uppercase tracking-[0.22em] text-zinc-600">
+          <p className="mb-2 px-2 font-mono text-[10px] uppercase tracking-[0.22em] text-faint">
             Documentation
           </p>
           <DivisionSidebar
@@ -99,16 +100,21 @@ export default function App() {
 
           {route.kind === 'repository' &&
             (model.entry ? (
-              <DocumentPage entry={model.entry} state={model.document} onRetry={model.retryDocument} />
+              <DocumentPage
+                entry={model.entry}
+                state={model.document}
+                anchor={anchor}
+                onRetry={model.retryDocument}
+              />
             ) : (
-              <section className="mx-auto w-full max-w-2xl space-y-3 rounded-2xl border border-white/10 px-5 py-6">
-                <h1 className="text-lg font-semibold text-zinc-100">Repository not indexed</h1>
-                <p className="text-sm text-zinc-500">
+              <section className="mx-auto w-full max-w-2xl space-y-3 rounded-2xl border border-line px-5 py-6">
+                <h1 className="text-lg font-semibold text-strong">Repository not indexed</h1>
+                <p className="text-sm text-faint">
                   {model.index.status === 'loading'
                     ? 'Loading the synchronization index…'
                     : `The repository "${repositoryName}" is not present in the current index. It may be private, archived or missing a committed manifest.`}
                 </p>
-                <a href="#/" className="inline-block rounded-lg border border-white/15 px-3 py-1.5 text-sm text-zinc-200 transition-colors hover:bg-white/5">
+                <a href="#/" className="inline-block rounded-lg border border-line-strong px-3 py-1.5 text-sm text-strong transition-colors hover:bg-surface">
                   Back to overview
                 </a>
               </section>

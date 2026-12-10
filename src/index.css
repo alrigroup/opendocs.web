@@ -7,6 +7,28 @@
 
 @import "tailwindcss";
 
+/* The theme is class-based (`html.dark` / `html.light`), not a media query. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Semantic colors. Utilities are generated from these tokens, and every token resolves
+ * through a CSS variable, so switching html.light repaints the whole UI instead of only
+ * the body background.
+ */
+@theme inline {
+  --color-strong: var(--text-primary);
+  --color-body: var(--text-body);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-elevated: var(--elevated);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
+}
+
 @layer base {
   :root {
     --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -17,19 +39,41 @@
     --bg-elevated: #050507;
     --bg-panel: rgba(8, 8, 10, 0.75);
     --border-subtle: rgba(255, 255, 255, 0.08);
+
     --text-primary: #f4f4f5;
+    --text-body: #d4d4d8;
     --text-muted: #a1a1aa;
     --text-faint: #71717a;
+
+    --line: rgba(255, 255, 255, 0.10);
+    --line-strong: rgba(255, 255, 255, 0.18);
+    --surface: rgba(255, 255, 255, 0.03);
+    --surface-strong: rgba(255, 255, 255, 0.06);
+    --elevated: #0a0a0c;
+
+    --inverse: #f4f4f5;
+    --on-inverse: #09090b;
   }
 
   html.light {
     --bg: #fafafa;
-    --bg-elevated: #f6f7f9;
-    --bg-panel: rgba(255, 255, 255, 0.78);
+    --bg-elevated: #ffffff;
+    --bg-panel: rgba(255, 255, 255, 0.82);
     --border-subtle: rgba(0, 0, 0, 0.08);
+
     --text-primary: #09090b;
+    --text-body: #27272a;
     --text-muted: #52525b;
     --text-faint: #71717a;
+
+    --line: rgba(0, 0, 0, 0.10);
+    --line-strong: rgba(0, 0, 0, 0.20);
+    --surface: rgba(0, 0, 0, 0.03);
+    --surface-strong: rgba(0, 0, 0, 0.06);
+    --elevated: #ffffff;
+
+    --inverse: #18181b;
+    --on-inverse: #fafafa;
   }
 
   html {

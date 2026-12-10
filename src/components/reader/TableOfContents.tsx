@@ -5,33 +5,38 @@
  * Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).
  */
 
+import { repositoryHref } from '../../hooks/useHashRoute';
 import type { ArodDocument } from '../../types/arod';
 
 interface TableOfContentsProps {
+  divisionId: string;
+  repositoryName: string;
   document: ArodDocument;
 }
 
-export function TableOfContents({ document }: TableOfContentsProps) {
+export function TableOfContents({ divisionId, repositoryName, document }: TableOfContentsProps) {
+  const href = (anchor: string): string => repositoryHref(divisionId, repositoryName, anchor);
+
   return (
-    <section aria-labelledby="toc" className="rounded-2xl border border-white/10 px-4 py-3.5">
-      <h2 id="toc" className="mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-zinc-500">
+    <section aria-labelledby="toc" className="rounded-2xl border border-line px-4 py-3.5">
+      <h2 id="toc" className="mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-faint">
         Table of Contents
       </h2>
       <ol className="space-y-2">
         {document.chapters.map((chapter) => (
           <li key={chapter.id}>
             <a
-              href={`#chapter-${chapter.id}`}
-              className="text-sm font-medium text-zinc-200 transition-colors hover:text-white"
+              href={href(`chapter-${chapter.id}`)}
+              className="text-sm font-medium text-strong transition-colors hover:text-body"
             >
               {chapter.order}. {chapter.title}
             </a>
-            <ul className="mt-1 space-y-0.5 border-l border-white/5 pl-3">
+            <ul className="mt-1 space-y-0.5 border-l border-line pl-3">
               {chapter.sections.map((section) => (
                 <li key={section.id}>
                   <a
-                    href={`#section-${section.id}`}
-                    className="block text-[13px] text-zinc-500 transition-colors hover:text-zinc-300"
+                    href={href(`section-${section.id}`)}
+                    className="block text-[13px] text-faint transition-colors hover:text-body"
                   >
                     {chapter.order}.{section.order} {section.title}
                   </a>
@@ -40,6 +45,14 @@ export function TableOfContents({ document }: TableOfContentsProps) {
             </ul>
           </li>
         ))}
+        <li className="border-t border-line pt-2">
+          <a
+            href={href('credits')}
+            className="text-[13px] text-faint transition-colors hover:text-body"
+          >
+            Ownership and credits
+          </a>
+        </li>
       </ol>
     </section>
   );

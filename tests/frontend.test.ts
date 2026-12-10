@@ -10,6 +10,7 @@ import { constantTimeHexEqual, isSha256Hex, sha256Hex } from '../src/utils/crypt
 import { clampText, isSafeImage, isSafeLink, shortHash } from '../src/utils/sanitize';
 import { parseArodDocument, ArodParseError } from '../src/utils/arod';
 import { normalizeIndex } from '../src/services/opendocsClient';
+import { parseRoute, repositoryHref } from '../src/hooks/useHashRoute';
 
 const ABC_DIGEST = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
 
@@ -197,5 +198,31 @@ describe('index normalization', () => {
 
   it('rejects an index with an unsupported schema version', () => {
     expect(() => normalizeIndex({ schema_version: '2.0.0', divisions: [] })).toThrow();
+  });
+});
+
+describe('hash routes', () => {
+  it('keeps a section anchor inside the document route', () => {
+    expect(parseRoute('#/docs/alri-development/opendocs.web/section-overview')).toEqual({
+      kind: 'repository',
+      divisionId: 'alri-development',
+      repositoryName: 'opendocs.web',
+      anchor: 'section-overview',
+    });
+  });
+
+  it('builds a route-safe anchor instead of replacing the route', () => {
+    expect(repositoryHref('alri-development', 'opendocs.web', 'credits')).toBe(
+      '#/docs/alri-development/opendocs.web/credits',
+    );
+    expect(parseRoute(repositoryHref('alri-development', 'opendocs.web'))).toEqual({
+      kind: 'repository',
+      divisionId: 'alri-development',
+      repositoryName: 'opendocs.web',
+    });
+  });
+
+  it('still falls back to home for an unknown hash', () => {
+    expect(parseRoute('#chapter-overview')).toEqual({ kind: 'home' });
   });
 });

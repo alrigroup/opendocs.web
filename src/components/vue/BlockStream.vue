@@ -33,11 +33,11 @@ const calloutClasses: Record<string, string> = {
 };
 
 const methodClasses: Record<string, string> = {
-  GET: 'border-emerald-500/30 text-emerald-400',
-  POST: 'border-sky-500/30 text-sky-400',
-  PUT: 'border-amber-500/30 text-amber-400',
-  PATCH: 'border-violet-500/30 text-violet-400',
-  DELETE: 'border-rose-500/30 text-rose-400',
+  GET: 'border-emerald-500/30 text-emerald-700 dark:text-emerald-400',
+  POST: 'border-sky-500/30 text-sky-700 dark:text-sky-400',
+  PUT: 'border-amber-500/30 text-amber-700 dark:text-amber-400',
+  PATCH: 'border-violet-500/30 text-violet-700 dark:text-violet-400',
+  DELETE: 'border-rose-500/30 text-rose-700 dark:text-rose-400',
 };
 
 function calloutClass(variant: string): string {
@@ -45,7 +45,7 @@ function calloutClass(variant: string): string {
 }
 
 function methodClass(method: string): string {
-  return methodClasses[method] ?? 'border-white/15 text-zinc-300';
+  return methodClasses[method] ?? 'border-line-strong text-body';
 }
 
 function lineRange(block: Extract<Block, { type: 'source_ref' }>): string {
@@ -63,19 +63,19 @@ function lineRange(block: Extract<Block, { type: 'source_ref' }>): string {
       <h3
         v-if="block.type === 'heading' && block.level <= 3"
         :id="`block-${index}`"
-        class="scroll-mt-28 pt-2 text-xl font-semibold text-zinc-100"
+        class="scroll-mt-28 pt-2 text-xl font-semibold text-strong"
       >
         {{ block.text }}
       </h3>
       <h4
         v-else-if="block.type === 'heading'"
         :id="`block-${index}`"
-        class="scroll-mt-28 pt-2 text-lg font-semibold text-zinc-200"
+        class="scroll-mt-28 pt-2 text-lg font-semibold text-strong"
       >
         {{ block.text }}
       </h4>
 
-      <p v-else-if="block.type === 'paragraph'" class="text-[15px] text-zinc-400">
+      <p v-else-if="block.type === 'paragraph'" class="text-[15px] text-muted">
         {{ block.text }}
       </p>
 
@@ -83,45 +83,45 @@ function lineRange(block: Extract<Block, { type: 'source_ref' }>): string {
         v-else-if="block.type === 'callout'"
         :class="['rounded-xl border px-4 py-3 text-sm', calloutClass(block.variant)]"
       >
-        <p v-if="block.title" class="mb-1 font-semibold text-zinc-200">{{ block.title }}</p>
-        <p class="whitespace-pre-line text-zinc-400">{{ block.text }}</p>
+        <p v-if="block.title" class="mb-1 font-semibold text-strong">{{ block.title }}</p>
+        <p class="whitespace-pre-line text-muted">{{ block.text }}</p>
       </div>
 
-      <figure v-else-if="block.type === 'code'" class="overflow-hidden rounded-xl border border-white/10">
+      <figure v-else-if="block.type === 'code'" class="overflow-hidden rounded-xl border border-line">
         <figcaption
-          class="flex items-center gap-2 border-b border-white/10 bg-white/[0.03] px-3 py-2 font-mono text-[11px] text-zinc-500"
+          class="flex items-center gap-2 border-b border-line bg-surface px-3 py-2 font-mono text-[11px] text-faint"
         >
           <span>{{ block.filename ?? (block.language || 'code') }}</span>
-          <span class="ml-auto rounded border border-white/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide">
+          <span class="ml-auto rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wide">
             {{ block.language || 'text' }}
           </span>
           <button
             type="button"
-            class="rounded border border-white/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-zinc-400 transition-colors hover:text-zinc-100"
+            class="rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted transition-colors hover:text-strong"
             @click="copyCode(block.code, index)"
           >
             {{ copied === index ? 'copied' : 'copy' }}
           </button>
         </figcaption>
-        <pre class="overflow-x-auto bg-black/40 px-3 py-3 text-[12.5px] leading-relaxed text-zinc-300"><code>{{ block.code }}</code></pre>
+        <pre class="overflow-x-auto bg-surface-strong px-3 py-3 text-[12.5px] leading-relaxed text-body"><code>{{ block.code }}</code></pre>
       </figure>
 
-      <div v-else-if="block.type === 'table'" class="overflow-x-auto rounded-xl border border-white/10">
+      <div v-else-if="block.type === 'table'" class="overflow-x-auto rounded-xl border border-line">
         <table class="w-full border-collapse text-left text-sm">
-          <thead class="bg-white/[0.03]">
+          <thead class="bg-surface">
             <tr>
               <th
                 v-for="(header, cellIndex) in block.headers"
                 :key="cellIndex"
-                class="border-b border-white/10 px-3 py-2 font-medium text-zinc-300"
+                class="border-b border-line px-3 py-2 font-medium text-body"
               >
                 {{ header }}
               </th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(row, rowIndex) in block.rows" :key="rowIndex" class="border-b border-white/5 last:border-0">
-              <td v-for="(cell, cellIndex) in row" :key="cellIndex" class="px-3 py-2 text-zinc-400">
+            <tr v-for="(row, rowIndex) in block.rows" :key="rowIndex" class="border-b border-line last:border-0">
+              <td v-for="(cell, cellIndex) in row" :key="cellIndex" class="px-3 py-2 text-muted">
                 {{ cell }}
               </td>
             </tr>
@@ -129,35 +129,35 @@ function lineRange(block: Extract<Block, { type: 'source_ref' }>): string {
         </table>
       </div>
 
-      <ul v-else-if="block.type === 'list' && !block.ordered" class="list-disc space-y-1.5 pl-5 text-[15px] text-zinc-400">
+      <ul v-else-if="block.type === 'list' && !block.ordered" class="list-disc space-y-1.5 pl-5 text-[15px] text-muted">
         <li v-for="(item, itemIndex) in block.items" :key="itemIndex">{{ item }}</li>
       </ul>
-      <ol v-else-if="block.type === 'list'" class="list-decimal space-y-1.5 pl-5 text-[15px] text-zinc-400">
+      <ol v-else-if="block.type === 'list'" class="list-decimal space-y-1.5 pl-5 text-[15px] text-muted">
         <li v-for="(item, itemIndex) in block.items" :key="itemIndex">{{ item }}</li>
       </ol>
 
-      <div v-else-if="block.type === 'api_endpoint'" class="rounded-xl border border-white/10 px-3 py-2.5">
+      <div v-else-if="block.type === 'api_endpoint'" class="rounded-xl border border-line px-3 py-2.5">
         <div class="flex flex-wrap items-center gap-2">
           <span :class="['rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold', methodClass(block.method)]">
             {{ block.method }}
           </span>
-          <code class="font-mono text-[12.5px] text-zinc-200">{{ block.path }}</code>
+          <code class="font-mono text-[12.5px] text-strong">{{ block.path }}</code>
         </div>
-        <p v-if="block.description" class="mt-1.5 text-sm text-zinc-500">{{ block.description }}</p>
+        <p v-if="block.description" class="mt-1.5 text-sm text-faint">{{ block.description }}</p>
       </div>
 
       <p v-else-if="block.type === 'source_ref'" class="text-sm">
-        <span class="text-zinc-500">Source: </span>
+        <span class="text-faint">Source: </span>
         <a
           v-if="safeHref(block.github_url)"
           :href="safeHref(block.github_url) ?? undefined"
           target="_blank"
           rel="noreferrer noopener"
-          class="font-mono text-[12.5px] text-sky-400 underline decoration-sky-400/30 underline-offset-2 hover:decoration-sky-400"
+          class="font-mono text-[12.5px] text-sky-700 dark:text-sky-400 underline decoration-sky-400/30 underline-offset-2 hover:decoration-sky-400"
         >
           {{ lineRange(block) }}
         </a>
-        <span v-else class="font-mono text-[12.5px] text-zinc-400">{{ lineRange(block) }}</span>
+        <span v-else class="font-mono text-[12.5px] text-muted">{{ lineRange(block) }}</span>
       </p>
 
       <figure v-else-if="block.type === 'image' && isSafeImage(block.src)" class="space-y-2">
@@ -166,14 +166,14 @@ function lineRange(block: Extract<Block, { type: 'source_ref' }>): string {
           :alt="block.alt"
           loading="lazy"
           referrerpolicy="no-referrer"
-          class="w-full rounded-xl border border-white/10"
+          class="w-full rounded-xl border border-line"
         />
-        <figcaption v-if="block.caption" class="text-center text-xs text-zinc-500">
+        <figcaption v-if="block.caption" class="text-center text-xs text-faint">
           {{ block.caption }}
         </figcaption>
       </figure>
 
-      <hr v-else-if="block.type === 'divider'" class="border-white/10" />
+      <hr v-else-if="block.type === 'divider'" class="border-line" />
     </template>
   </div>
 </template>

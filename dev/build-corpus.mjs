@@ -17,6 +17,10 @@
  * demo never edits third-party repositories and never bypasses validation. `corpus.json` then
  * describes the simulated organization, including decoy repositories (private / archived /
  * manifest-less) that the worker must refuse to index.
+ *
+ * Visibility is never invented. Only repositories listed in `dev/public-repositories.json` (or
+ * OPENDOCS_DEMO_PUBLIC) are exposed as public; every other local checkout is listed as private so
+ * the worker's own filter is exercised. Production reads GitHub's `visibility` field instead.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -39,6 +43,25 @@ const DEFAULT_TEAM_NAME = 'Core Infrastructure';
 const DEMO_LEAD = process.env.OPENDOCS_DEMO_LEAD ?? 'alexsanderalri';
 const OWNERSHIP_DIR = join(HERE, 'ownership');
 const EXCLUDED = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'tmp', 'temp']);
+
+function readPublicRepositories() {
+  const fromEnv = process.env.OPENDOCS_DEMO_PUBLIC;
+  if (fromEnv !== undefined) {
+    return new Set(
+      fromEnv
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    );
+  }
+
+  const configPath = join(HERE, 'public-repositories.json');
+  if (!existsSync(configPath)) return new Set();
+  const config = JSON.parse(readFileSync(configPath, 'utf8'));
+  return new Set(Array.isArray(config.repositories) ? config.repositories : []);
+}
+
+const PUBLIC_REPOSITORIES = readPublicRepositories();
 
 function licenseFor(name) {
   return name.endsWith('.web') ? 'ARGLR' : 'ARGLP';
@@ -124,8 +147,27 @@ function resolveOwnership(source) {
 
 const repositories = [];
 const skipped = [];
+const privateRepositories = [];
 
 for (const source of discoverRepositories()) {
+  if (!PUBLIC_REPOSITORIES.has(source.name)) {
+    privateRepositories.push({
+      name: source.name,
+      full_name: `${ORG}/${source.name}`,
+      private: true,
+      visibility: 'private',
+      archived: false,
+      disabled: false,
+      description: 'Private repository (must never be indexed).',
+      manifest: null,
+      default_branch: 'main',
+      html_url: `https://github.com/${ORG}/${source.name}`,
+      pushed_at: null,
+      sha: commitOf(source.dir),
+    });
+    continue;
+  }
+
   const manifestPath = join(source.name, 'alri-opendocs.arod');
   const outFile = join(CORPUS_DIR, manifestPath);
   mkdirSync(dirname(outFile), { recursive: true });
@@ -231,15 +273,15 @@ const decoys = [
 const corpus = {
   generated_at: new Date().toISOString(),
   org: ORG,
-  repositories: [...repositories, ...decoys],
+  repositories: [...repositories, ...privateRepositories, ...decoys],
 };
 
 writeFileSync(join(CORPUS_DIR, 'corpus.json'), `${JSON.stringify(corpus, null, 2)}\n`, 'utf8');
 
 const divisions = new Set(repositories.map((repo) => repo.division));
 console.log(
-  `[corpus] ready: ${repositories.length} repositories in ${divisions.size} division(s), ` +
-    `${decoys.length} decoys`,
+  `[corpus] ready: ${repositories.length} public repositories in ${divisions.size} division(s), ` +
+    `${privateRepositories.length} private + ${decoys.length} decoys hidden`,
 );
 
 for (const entry of skipped) {

@@ -65,7 +65,7 @@ React 19 (shell, routing, state, integrity gate) + Vue 3.5 (document body island
 | :--- | :--- |
 | `src/App.tsx` | Layout, route resolution, keyboard shortcut, sidebar/search state. |
 | `src/hooks/useOpenDocs.ts` | Index fetch, repository resolution, document fetch. |
-| `src/hooks/useHashRoute.ts` | Hash routing (`#/docs/<division>/<repo>`) — no server rewrites needed. |
+| `src/hooks/useHashRoute.ts` | Hash routing (`#/docs/<division>/<repo>[/<anchor>]`) — no server rewrites needed. |
 | `src/services/opendocsClient.ts` | Index/document client, entry normalization, integrity gate. |
 | `src/utils/crypto.ts` | `sha256Hex` (Web Crypto) and `constantTimeHexEqual`. |
 | `src/utils/sanitize.ts` | URL allowlists for images and links, clamping, hash shortening. |
@@ -99,13 +99,20 @@ idle → loading → verified
 
 ### 3.5 Routing and deep links
 
-`#/docs/<division-id>/<repository>` keeps navigation client-side, which matches ARWE's
+`#/docs/<division-id>/<repository>[/<anchor>]` keeps navigation client-side, which matches ARWE's
 `route.path=/*` static routing and requires no server-side fallback.
+
+The anchor is part of the route (`section-overview`, `chapter-architecture`, `credits`) instead of
+a bare `#section-…`. A bare fragment replaces the whole hash, so the router would parse it as an
+unknown route and silently navigate home — the bug where clicking a chapter in the sidebar opened
+the portal overview. `DocumentPage` scrolls to the decoded anchor after the manifest is verified,
+and the sidebar, table of contents, section navigation and cover link all generate that route.
 
 ### 3.6 Ownership and credits
 
-Each document closes with a `CreditsPanel` (`src/components/reader/CreditsPanel.tsx`) that renders
-only data already verified by the client:
+Each document closes with a `CreditsPanel` (`src/components/reader/CreditsPanel.tsx`), linked from
+the cover ("Ownership and credits") and from the table of contents, that renders only data already
+served by the worker or bound to the document:
 
 | Row | Source |
 | :--- | :--- |
@@ -315,7 +322,7 @@ was not available in this environment).
 ## 7. Testing
 
 ```bash
-npm test        # 56 tests (frontend, worker, delivery invariants)
+npm test        # 59 tests (frontend, worker, delivery invariants)
 npm run check   # tsc (frontend + worker)
 node rebuild.mjs
 ```
@@ -349,9 +356,12 @@ vite                   portal on 127.0.0.1:5173, proxying /arapi/opendocs to the
 
 ### 8.1 Corpus
 
-`dev/build-corpus.mjs` discovers **every git repository under the ALRI GROUP application directory**
-that ships a `README.md` (19 today, all in ALRI Development), compiles each one with the real CLI,
-pins it to its current commit and records it in `dev/corpus/corpus.json`.
+`dev/build-corpus.mjs` discovers every git repository under the ALRI GROUP application directory
+that ships a `README.md`, then compiles **only the public ones** — by default the two names in
+`dev/public-repositories.json` (`opendocs-compiler`, `opendocs.web`). Every other checkout is
+recorded in `corpus.json` as `private: true` and is never compiled or served, so the worker's
+visibility filter is exercised rather than bypassed. Production reads GitHub's `visibility` field;
+the demo never guesses it. Set `OPENDOCS_DEMO_PUBLIC=a,b` to widen the list.
 
 Ownership is not invented by the script. A repository that ships its own
 `alri-responsibility.arord` uses it verbatim; the rest get a generated fixture under
@@ -360,8 +370,9 @@ the basename it hashed, so a fixture is never mistaken for a committed declarati
 default to ARGLR and the rest to ARGLP. Set `OPENDOCS_DEMO_ROOTS=/path/a:/path/b` to widen or
 replace the scan, and `OPENDOCS_DEMO_LEAD=<handle>` to change the fixture lead.
 
-Three decoys are added and served by the simulator: one private, one archived and one public
-without a manifest — the worker must skip all three (`skipped: 3` in the sync log).
+Three synthetic decoys are added on top: one private, one archived and one public without a
+manifest. Together with the private checkouts and the two public repositories, the expected sync
+line is `indexed: 2, skipped: 20` out of 22 candidates.
 
 ### 8.2 Simulator endpoints
 
@@ -386,9 +397,9 @@ rather than bypassed. There is no authentication and no rate limit.
 | Worker rejects a manifest without a bound ownership record | `worker/src/sync.ts` |
 | Only a compiled manifest can claim a lead; the browser never guesses | `src/services/opendocsClient.ts` |
 
-Verified manually in headless Chromium: all 19 repositories are listed, both divisions render, and
-with the simulator stopped the portal still renders the full document because the browser never
-needed it.
+Verified manually in headless Chromium: only the two public repositories are listed, the 17 private
+checkouts plus the three decoys are skipped, both color themes render, and with the simulator
+stopped the portal still renders the opened document because the browser never needed it.
 
 ### 8.4 What the demo does not cover
 
@@ -410,10 +421,11 @@ needed it.
 4. **Visual design**: current UI uses the real tokens but is intentionally structural; Fase 3
    applies the full Sovereign Monochrome polish.
 5. **Observability**: `X-ALRI-Trace-ID` is propagated but not yet exported to any metrics sink.
-6. **Demo ownership is generated, not declared**: only `opendocs-compiler` and `opendocs.web`
-   commit an `alri-responsibility.arord`. The other 17 repositories get fixtures under
-   `dev/ownership/`, so the demo exercises the real grammar without editing third-party
-   repositories. Onboarding a repository means committing its record, then removing the fixture.
+6. **Demo ownership may be generated, not declared**: only `opendocs-compiler` and `opendocs.web`
+   commit an `alri-responsibility.arord`. Any repository added to `dev/public-repositories.json`
+   without a committed record gets a fixture under `dev/ownership/`, so the demo exercises the real
+   grammar without editing third-party repositories. Onboarding a repository means committing its
+   record and adding its name to the public list.
 7. **Contributors are a link, not a list**: the panel links to GitHub because fetching
    `/repos/:owner/:repo/contributors` would reintroduce a third-party origin (and a rate limit).
    A worker-side cache (`GET /arapi/opendocs/contributors/:division/:repo`) would allow rendering

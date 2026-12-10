@@ -35,7 +35,7 @@ export function DivisionSidebar({
 
   if (divisions.length === 0) {
     return (
-      <p className="px-3 py-6 text-sm text-zinc-500">
+      <p className="px-3 py-6 text-sm text-faint">
         No repositories are indexed yet. The synchronization worker refreshes every 60 seconds.
       </p>
     );
@@ -51,18 +51,18 @@ export function DivisionSidebar({
               type="button"
               onClick={() => setExpanded((current) => ({ ...current, [division.id]: !isOpen }))}
               aria-expanded={isOpen}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] font-medium text-zinc-300 transition-colors hover:bg-white/5"
+              className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[13px] font-medium text-body transition-colors hover:bg-surface"
             >
               {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-              <Layers size={14} className="text-zinc-500" />
+              <Layers size={14} className="text-faint" />
               <span className="truncate">{division.name}</span>
-              <span className="ml-auto font-mono text-[10px] text-zinc-600">
+              <span className="ml-auto font-mono text-[10px] text-faint">
                 {division.repositories.length}
               </span>
             </button>
 
             {isOpen && (
-              <ul className="mb-2 ml-3 space-y-0.5 border-l border-white/5 pl-2">
+              <ul className="mb-2 ml-3 space-y-0.5 border-l border-line pl-2">
                 {division.repositories.map((repository) => (
                   <SidebarRepository
                     key={repository.full_name}
@@ -99,25 +99,25 @@ function SidebarRepository({ divisionId, repository, active, document, onNavigat
         className={cn(
           'flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors',
           active
-            ? 'bg-white/[0.06] text-zinc-100'
-            : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200',
+            ? 'bg-surface-strong text-strong'
+            : 'text-muted hover:bg-surface hover:text-strong',
         )}
       >
-        <FileText size={13} className="shrink-0 text-zinc-600" />
+        <FileText size={13} className="shrink-0 text-faint" />
         <span className="truncate">{repository.name}</span>
-        <span className="ml-auto shrink-0 font-mono text-[10px] text-zinc-600">
+        <span className="ml-auto shrink-0 font-mono text-[10px] text-faint">
           v{repository.version}
         </span>
       </a>
 
       {active && document && (
-        <ul className="mt-1 space-y-0.5 border-l border-white/5 pl-3">
+        <ul className="mt-1 space-y-0.5 border-l border-line pl-3">
           {document.chapters.map((chapter) => (
             <li key={chapter.id}>
               <a
-                href={`#chapter-${chapter.id}`}
+                href={repositoryHref(divisionId, repository.name, `chapter-${chapter.id}`)}
                 onClick={onNavigate}
-                className="block truncate rounded px-2 py-1 text-[12px] text-zinc-500 transition-colors hover:text-zinc-200"
+                className="block truncate rounded px-2 py-1 text-[12px] text-faint transition-colors hover:text-strong"
               >
                 {chapter.title}
               </a>
@@ -125,9 +125,9 @@ function SidebarRepository({ divisionId, repository, active, document, onNavigat
                 {chapter.sections.map((section) => (
                   <li key={section.id}>
                     <a
-                      href={`#section-${section.id}`}
+                      href={repositoryHref(divisionId, repository.name, `section-${section.id}`)}
                       onClick={onNavigate}
-                      className="block truncate rounded px-2 py-0.5 pl-4 text-[11px] text-zinc-600 transition-colors hover:text-zinc-300"
+                      className="block truncate rounded px-2 py-0.5 pl-4 text-[11px] text-faint transition-colors hover:text-body"
                     >
                       {section.title}
                     </a>

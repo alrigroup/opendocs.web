@@ -31,7 +31,7 @@ export function CapsuleNavbar({
           type="button"
           onClick={onToggleSidebar}
           aria-label="Toggle navigation"
-          className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-100"
+          className="rounded-lg p-2 text-muted transition-colors hover:bg-surface hover:text-strong"
         >
           <Menu size={18} />
         </button>
@@ -47,7 +47,7 @@ export function CapsuleNavbar({
             className="h-6 w-auto"
             loading="eager"
           />
-          <span className="hidden rounded-md border border-white/10 px-1.5 py-0.5 font-mono text-[10px] tracking-[0.18em] text-zinc-400 sm:inline">
+          <span className="hidden rounded-md border border-line px-1.5 py-0.5 font-mono text-[10px] tracking-[0.18em] text-muted sm:inline">
             OPENDOCS
           </span>
         </a>
@@ -55,11 +55,11 @@ export function CapsuleNavbar({
         <button
           type="button"
           onClick={onOpenSearch}
-          className="ml-auto hidden h-9 w-64 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 text-left text-sm text-zinc-500 transition-colors hover:border-white/20 hover:text-zinc-300 md:flex"
+          className="ml-auto hidden h-9 w-64 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-left text-sm text-faint transition-colors hover:border-line-strong hover:text-body md:flex"
         >
           <Search size={15} />
           <span>Search documentation…</span>
-          <kbd className="ml-auto rounded border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
+          <kbd className="ml-auto rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-faint">
             ⌘K
           </kbd>
         </button>
@@ -68,7 +68,7 @@ export function CapsuleNavbar({
           type="button"
           onClick={onOpenSearch}
           aria-label="Search documentation"
-          className="ml-auto rounded-lg p-2 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-100 md:hidden"
+          className="ml-auto rounded-lg p-2 text-muted transition-colors hover:bg-surface hover:text-strong md:hidden"
         >
           <Search size={18} />
         </button>
@@ -77,10 +77,10 @@ export function CapsuleNavbar({
           className={cn(
             'hidden items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] tracking-wide sm:flex',
             synced
-              ? 'border-emerald-500/25 bg-emerald-500/5 text-emerald-400'
-              : 'border-amber-500/25 bg-amber-500/5 text-amber-400',
+              ? 'border-emerald-500/25 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400'
+              : 'border-amber-500/25 bg-amber-500/5 text-amber-700 dark:text-amber-400',
           )}
-          title={synced ? 'Index synced and manifests verified' : 'Waiting for the synchronization worker'}
+          title={synced ? 'Documentation index is up to date' : 'Waiting for the documentation index'}
         >
           <ShieldCheck size={12} />
           {synced ? 'SYNCED' : 'SYNCING'}
@@ -90,7 +90,7 @@ export function CapsuleNavbar({
           type="button"
           onClick={onToggleTheme}
           aria-label="Toggle color theme"
-          className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-100"
+          className="rounded-lg p-2 text-muted transition-colors hover:bg-surface hover:text-strong"
         >
           {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
         </button>
@@ -100,7 +100,7 @@ export function CapsuleNavbar({
           target="_blank"
           rel="noreferrer noopener"
           aria-label="ALRI GROUP on GitHub"
-          className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-white/5 hover:text-zinc-100"
+          className="rounded-lg p-2 text-muted transition-colors hover:bg-surface hover:text-strong"
         >
           <Github size={17} />
         </a>

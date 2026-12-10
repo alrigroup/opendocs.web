@@ -90,20 +90,20 @@ export function SearchModal({ open, index, activeDocument, onClose, onNavigate }
       }}
     >
       <div className="glass-panel w-full max-w-xl overflow-hidden rounded-2xl">
-        <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2.5">
-          <Search size={16} className="text-zinc-500" />
+        <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
+          <Search size={16} className="text-faint" />
           <input
             ref={inputRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search repositories, chapters and sections…"
-            className="h-8 w-full bg-transparent text-sm text-zinc-100 placeholder:text-zinc-600 focus:outline-none"
+            className="h-8 w-full bg-transparent text-sm text-strong placeholder:text-faint focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="rounded p-1 text-zinc-500 transition-colors hover:text-zinc-200"
+            className="rounded p-1 text-faint transition-colors hover:text-strong"
           >
             <X size={16} />
           </button>
@@ -111,7 +111,7 @@ export function SearchModal({ open, index, activeDocument, onClose, onNavigate }
 
         <ul className="max-h-80 overflow-y-auto p-2">
           {results.length === 0 && (
-            <li className="px-3 py-6 text-center text-sm text-zinc-500">No matches found.</li>
+            <li className="px-3 py-6 text-center text-sm text-faint">No matches found.</li>
           )}
           {results.map((result) => (
             <li key={result.id}>
@@ -121,17 +121,17 @@ export function SearchModal({ open, index, activeDocument, onClose, onNavigate }
                   onNavigate();
                   onClose();
                 }}
-                className="block rounded-lg px-3 py-2 transition-colors hover:bg-white/5"
+                className="block rounded-lg px-3 py-2 transition-colors hover:bg-surface"
               >
-                <p className="text-sm text-zinc-200">{result.title}</p>
-                <p className="text-[11px] text-zinc-500">{result.subtitle}</p>
+                <p className="text-sm text-strong">{result.title}</p>
+                <p className="text-[11px] text-faint">{result.subtitle}</p>
               </a>
             </li>
           ))}
         </ul>
 
-        <p className="border-t border-white/10 px-3 py-2 font-mono text-[10px] text-zinc-600">
-          ESC to close · searches only data already verified in memory
+        <p className="border-t border-line px-3 py-2 font-mono text-[10px] text-faint">
+          ESC to close · searches the indexed documentation
         </p>
       </div>
     </div>

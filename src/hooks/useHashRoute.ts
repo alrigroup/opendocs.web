@@ -7,9 +7,18 @@
 
 import { useEffect, useState } from 'react';
 
-export type Route = { kind: 'home' } | { kind: 'repository'; divisionId: string; repositoryName: string };
+export type Route =
+  | { kind: 'home' }
+  | { kind: 'repository'; divisionId: string; repositoryName: string; anchor?: string };
 
-const ROUTE_PATTERN = /^#\/docs\/(?<division>[a-z0-9-]+)\/(?<repository>[A-Za-z0-9._-]+)$/;
+/**
+ * `#/docs/<division>/<repository>[/<anchor>]`
+ *
+ * The anchor is part of the route on purpose. A plain `#chapter-x` hash used to replace the
+ * route, so clicking "Overview" in the table of contents silently navigated home.
+ */
+const ROUTE_PATTERN =
+  /^#\/docs\/(?<division>[a-z0-9-]+)\/(?<repository>[A-Za-z0-9._-]+)(?:\/(?<anchor>[A-Za-z0-9._:-]+))?$/;
 
 export function parseRoute(hash: string): Route {
   const match = ROUTE_PATTERN.exec(hash);
@@ -18,11 +27,13 @@ export function parseRoute(hash: string): Route {
     kind: 'repository',
     divisionId: match.groups.division,
     repositoryName: match.groups.repository,
+    ...(match.groups.anchor ? { anchor: match.groups.anchor } : {}),
   };
 }
 
-export function repositoryHref(divisionId: string, repositoryName: string): string {
-  return `#/docs/${divisionId}/${repositoryName}`;
+export function repositoryHref(divisionId: string, repositoryName: string, anchor?: string): string {
+  const base = `#/docs/${divisionId}/${repositoryName}`;
+  return anchor ? `${base}/${anchor}` : base;
 }
 
 export function useHashRoute(): Route {

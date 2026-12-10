@@ -1,0 +1,854 @@
+{
+  "schema_version": "1.1.0",
+  "metadata": {
+    "repository": "opendocs.web",
+    "title": "opendocs.web",
+    "division": "ALRI Development",
+    "team": "Core Infrastructure",
+    "version": "0.1.0",
+    "license": "ARGLP",
+    "status": "stable",
+    "updated_at": "2026-12-10T21:58:10.000Z",
+    "tags": [
+      "opendocs",
+      "portal",
+      "arwe",
+      "react",
+      "vue",
+      "documentation",
+      "backend-first"
+    ],
+    "lead": "alexsanderalri"
+  },
+  "executive_summary": "Public documentation portal for ALRI GROUP open-source projects. A React/Vue single-bundle frontend served by ARWE consumes pre-processed documents from the OpenDocs worker, which is the only component that talks to GitHub.",
+  "chapters": [
+    {
+      "id": "opendocs-web-technical-manual",
+      "order": 1,
+      "title": "opendocs.web — Technical Manual",
+      "sections": [
+        {
+          "id": "overview",
+          "order": 1,
+          "title": "Overview",
+          "blocks": [
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "1-scope-and-status",
+          "order": 2,
+          "title": "1. Scope and Status",
+          "blocks": [
+            {
+              "type": "table",
+              "headers": [
+                "Item",
+                "State"
+              ],
+              "rows": [
+                [
+                  "Sync worker (worker/)",
+                  "Implemented, tested, running against alrigroup"
+                ],
+                [
+                  "Backend-first delivery (/arapi/opendocs/docs/*)",
+                  "Implemented, tested"
+                ],
+                [
+                  "Integrity gate + renderer",
+                  "Implemented, tested"
+                ],
+                [
+                  "Frontend shell / navigation / search",
+                  "Implemented (wireframe-quality visuals, Fase 1)"
+                ],
+                [
+                  "Final Sovereign Monochrome polish",
+                  "Pending (Fase 3, requires board approval)"
+                ],
+                [
+                  "ARWS routing + ALRIOS packaging",
+                  "Declared in config.arwe / *.arappmake; not yet applied on staging"
+                ],
+                [
+                  "Worker schema duplication",
+                  "Vendored from opendocs-compiler; keep in sync"
+                ]
+              ]
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "2-architecture-backend-first",
+          "order": 3,
+          "title": "2. Architecture (Backend-First)",
+          "blocks": [
+            {
+              "type": "code",
+              "language": "text",
+              "code": "GitHub (org: alrigroup, public repos only)\n   │  ETag polling every 60s — the only outbound GitHub client in the system\n   ▼\nopendocs.worker (Node 20, 127.0.0.1:9680)\n   ├─ filters private / archived / disabled repositories\n   ├─ validates alri-opendocs.arod (JSON Schema 2020-12 + division registry)\n   ├─ caches the manifest byte-for-byte, so its SHA-256 stays verifiable\n   ├─ serves GET /arapi/opendocs/index.json         (light catalogue)\n   ├─ serves GET /arapi/opendocs/docs/:division/:repo (pre-processed document)\n   └─ persists data/index.json + data/docs/<division>/<repo>.json atomically\n   │  same-origin HTTP\n   ▼\nARWS (TLS 1.3, reverse proxy) ──► ARWE (memfd zero-copy static bundle)\n   │\n   ▼\nBrowser (React shell + Vue island)\n   ├─ fetch /arapi/opendocs/index.json            → catalogue, sidebar, search\n   ├─ fetch /arapi/opendocs/docs/<division>/<repo> → document\n   ├─ SHA-256 via Web Crypto → constant-time compare with the index digest\n   └─ parse → render typed blocks (no HTML)"
+            },
+            {
+              "type": "paragraph",
+              "text": "The browser never contacts raw.githubusercontent.com, api.github.com or any third-party origin to load a document. connect-src can therefore be reduced to 'self'."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "3-frontend",
+          "order": 4,
+          "title": "3. Frontend",
+          "blocks": [
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.1 Stack"
+            },
+            {
+              "type": "paragraph",
+              "text": "React 19 (shell, routing, state, integrity gate) + Vue 3.5 (document body island) + TypeScript 5.7 + Vite 6 + Tailwind CSS v4. Vite emits exactly main.js and main.css (cssCodeSplit: false), and rebuild.mjs produces main.arhtml and fails the build if an inline <script> or <style> is present."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.2 Module map"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Path",
+                "Responsibility"
+              ],
+              "rows": [
+                [
+                  "src/App.tsx",
+                  "Layout, route resolution, keyboard shortcut, sidebar/search state."
+                ],
+                [
+                  "src/hooks/useOpenDocs.ts",
+                  "Index fetch, repository resolution, document fetch."
+                ],
+                [
+                  "src/hooks/useHashRoute.ts",
+                  "Hash routing (#/docs/<division>/<repo>[/<anchor>]) — no server rewrites needed."
+                ],
+                [
+                  "src/services/opendocsClient.ts",
+                  "Index/document client, entry normalization, integrity gate."
+                ],
+                [
+                  "src/utils/crypto.ts",
+                  "sha256Hex (Web Crypto) and constantTimeHexEqual."
+                ],
+                [
+                  "src/utils/sanitize.ts",
+                  "URL allowlists for images and links, clamping, hash shortening."
+                ],
+                [
+                  "src/utils/arod.ts",
+                  "Browser-side structural parser; unknown blocks are dropped."
+                ],
+                [
+                  "src/components/vue/",
+                  "BlockStream.vue island + React bridge (BlockStreamHost.tsx)."
+                ],
+                [
+                  "worker/",
+                  "Sync engine, GitHub client, document cache, HTTP API."
+                ]
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.3 State machine"
+            },
+            {
+              "type": "code",
+              "language": "text",
+              "code": "idle → loading → verified\n              └→ failed (network | http | not_found | too_large | hash_mismatch |\n                        invalid_json | invalid_schema | unsafe_url)"
+            },
+            {
+              "type": "paragraph",
+              "text": "failed always renders IntegrityErrorPage; the document is never partially rendered."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.4 Security invariants enforced in code"
+            },
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                "Document requests go only to /arapi/opendocs/docs/<division>/<repo> (DOC_ENDPOINT regex); absolute, cross-origin, query-carrying or traversing endpoints are rejected before fetch.",
+                "The digest from the index must match the SHA-256 of the served bytes (constantTimeHexEqual) before JSON.parse.",
+                "Payload hard cap: 5 MiB (declared and actual size).",
+                "Images only from raw.githubusercontent.com / cdn.alrigroup.com, safe extensions, <img> only.",
+                "Links only to github.com, raw.githubusercontent.com, cdn.alrigroup.com, HTTPS.",
+                "No innerHTML, dangerouslySetInnerHTML, v-html, eval, new Function anywhere.",
+                "Unknown block types are ignored; structural violations abort rendering.",
+                "Entries whose doc_endpoint does not equal /arapi/opendocs/docs/<division_id>/<name> are discarded by normalizeIndex."
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.5 Routing and deep links"
+            },
+            {
+              "type": "paragraph",
+              "text": "#/docs/<division-id>/<repository>[/<anchor>] keeps navigation client-side, which matches ARWE's route.path=/* static routing and requires no server-side fallback."
+            },
+            {
+              "type": "paragraph",
+              "text": "The anchor is part of the route (section-overview, chapter-architecture, credits) instead of a bare #section-…. A bare fragment replaces the whole hash, so the router would parse it as an unknown route and silently navigate home — the bug where clicking a chapter in the sidebar opened the portal overview. DocumentPage scrolls to the decoded anchor after the manifest is verified, and the sidebar, table of contents, section navigation and cover link all generate that route."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.6 Layout and motion"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Area",
+                "Behaviour"
+              ],
+              "rows": [
+                [
+                  "Home",
+                  "Editorial masthead (title, one-line description, an index-status panel) followed by a row-based library grouped by division. No permanent sidebar, no decorative hero card."
+                ],
+                [
+                  "Document, desktop",
+                  "A project-scoped rail (.sticky, lg:flex) with the document outline, scroll-spy, lead, version and links back to the library. The in-page table of contents is hidden from lg up because the rail replaces it."
+                ],
+                [
+                  "Document, mobile",
+                  "The hamburger opens a drawer (top-[4.75rem], inert while closed) with the full division/repository tree, the current document outline and an \"All projects\" link."
+                ],
+                [
+                  "Header",
+                  "Translucent semantic surface (--bg-panel, 18 px backdrop blur), compacting on scroll, brand lockup on the left, breadcrumb inside a document."
+                ],
+                [
+                  "Motion",
+                  "Route-level fade-up, staggered cards, card lift, arrow/icon transitions, theme icon pop, drawer slide and a scroll-linked reading-progress line. Every animation is disabled by the existing prefers-reduced-motion rule."
+                ],
+                [
+                  "Dialogs",
+                  "Search and export use src/hooks/useDialog.ts: initial focus, Tab/Shift+Tab wrap, Escape to close, body scroll lock and focus restoration to the trigger. The application shell is inert (and aria-hidden through it) while a dialog is open."
+                ],
+                [
+                  "Keyboard",
+                  "A skip link is the first focusable element and jumps to #main-content (tabIndex={-1}). Theme and dialog controls expose aria-label/aria-expanded and honour reduced motion."
+                ]
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.7 Exports"
+            },
+            {
+              "type": "paragraph",
+              "text": "The reader offers four exports from the cover (Export) and from the modal in src/components/modals/ExportModal.tsx. Everything happens in the browser: the worker has no export route, no conversion job and no download telemetry."
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Format",
+                "Implementation",
+                "Guarantee"
+              ],
+              "rows": [
+                [
+                  ".md",
+                  "convertDocument('markdown', …) in src/export/documentExport.ts",
+                  "YAML front matter, every block type, fence length chosen from the code content"
+                ],
+                [
+                  ".txt",
+                  "convertDocument('plaintext', …)",
+                  "Uppercase headings, underline rules, 96-column wrapping, ASCII tables"
+                ],
+                [
+                  ".arod",
+                  "createExportFile('arod', …, { raw })",
+                  "Exact bytes returned by the worker. fetchDocument keeps the verified Uint8Array, so downloading never re-serializes JSON and the SHA-256 still matches the index"
+                ],
+                [
+                  ".pdf",
+                  "printDocument() + the @media print block in src/index.css",
+                  "The browser print engine paginates an A4 manual; the layout, header, rail, drawer, footer, TOC and copy buttons are print:hidden"
+                ]
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "convertDocument slices the work: it yields to the event loop after 8 ms or every 32 blocks, reports real progress and honours an AbortSignal (the modal's Cancel button). A minimum 500 ms display keeps the progress line readable; the bar also carries a CSS shimmer so it never looks frozen. exportFilename produces <repo>-v<version>-<digest8>.<ext> with only filesystem-safe characters."
+            },
+            {
+              "type": "paragraph",
+              "text": "Printing from either theme repaints through the semantic tokens under @media print, so the PDF is always black on white. DocumentPage adds a print-only header with repository, version, license, status, digest and source URL, and hides the interactive Previous/Next navigation."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.8 Ownership and credits"
+            },
+            {
+              "type": "paragraph",
+              "text": "Each document closes with a CreditsPanel (src/components/reader/CreditsPanel.tsx), linked from the cover (\"Ownership and credits\") and from the table of contents, that renders only data already served by the worker or bound to the document:"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Row",
+                "Source"
+              ],
+              "rows": [
+                [
+                  "Asset owner",
+                  "Portal constant (ALRI Group)"
+                ],
+                [
+                  "Division / maintainer team / lead",
+                  "metadata of the digest-verified manifest"
+                ],
+                [
+                  "Documentation updated",
+                  "source.docs_updated_at, formatted in the viewer's locale and time zone via Intl"
+                ],
+                [
+                  "Documentation commit",
+                  "source.docs_ref (12-char form)"
+                ],
+                [
+                  "Document digest",
+                  "SHA-256 recomputed by the browser"
+                ],
+                [
+                  "Ownership record",
+                  "source.ownership.path + digest of alri-responsibility.arord"
+                ],
+                [
+                  "Contributors",
+                  "Outbound link to github.com/<repo>/graphs/contributors"
+                ]
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Two invariants:"
+            },
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                "No third-party request. Contributors are a link, never a fetch, so connect-src 'self' stays intact and credits cannot leak a request to GitHub.",
+                "No client-side guessing. A document whose index entry has ownership_sha256: null renders an Unclaimed badge and not declared for the lead instead of inventing a value."
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "3.9 Typography, icons and static assets"
+            },
+            {
+              "type": "paragraph",
+              "text": "public/fonts/ contains one variable WOFF2 per family plus its OFL license text:"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "File",
+                "Family",
+                "Approx. size"
+              ],
+              "rows": [
+                [
+                  "fonts/space-grotesk.woff2",
+                  "Space Grotesk (UI)",
+                  "22 kB"
+                ],
+                [
+                  "fonts/syne.woff2",
+                  "Syne (display)",
+                  "34 kB"
+                ],
+                [
+                  "fonts/jetbrains-mono.woff2",
+                  "JetBrains Mono",
+                  "23 kB"
+                ]
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "src/fonts.css declares the three @font-face rules with font-display: swap; src/index.css imports it before the tokens. The old Google Fonts <link>/preconnect tags are gone, so the portal makes no cross-origin request and the strict CSP also covers fonts (font-src 'self'). Keep the license files when adding or replacing a family."
+            },
+            {
+              "type": "paragraph",
+              "text": "public/og.png (1200×630) backs og:image/twitter:image; public/apple-touch-icon.png (180×180) backs the iOS home-screen icon; public/favicon.svg remains the tab icon. og:image:width, og:image:height and og:image:alt are declared so crawlers can render the card without guessing. public/robots.txt and public/sitemap.xml stay at the repository root of public/."
+            },
+            {
+              "type": "paragraph",
+              "text": "ARWE packs a fixed set of static section names (core/arwe_builder.c). When a new top-level asset is added under public/, add it to that list in the ARWE repository and register a content type in core/arwe_server.c (PNG and WOFF2 are now mapped). node rebuild.mjs also copies the root LICENSE to dist/LICENSE.txt so the footer's ARGLP link works from inside the bundle."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "4-sync-worker",
+          "order": 5,
+          "title": "4. Sync Worker",
+          "blocks": [
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "4.1 Configuration"
+            },
+            {
+              "type": "paragraph",
+              "text": "See .env.template. loadConfig validates ports, intervals (60 s default, 30 s minimum), organization slugs and token shape before the process starts. OPENDOCS_LOCAL_GITHUB_URL (loopback only) plus OPENDOCS_ALLOW_LOCAL_SOURCE=1 switch the client to the demo simulator; without both, the worker talks exclusively to the official GitHub origins."
+            },
+            {
+              "type": "paragraph",
+              "text": "OPENDOCS_REQUIRE_OWNERSHIP (default 1) is the enforcement switch for alri-responsibility.arord: when on, a manifest without source.ownership.sha256 is rejected with a sync warning and the repository is not indexed. Set it to 0 only during a migration window, where such repositories are published with ownership_sha256: null and flagged unclaimed."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "4.2 Sync algorithm"
+            },
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                "GET /orgs/{org}/repos?type=public&per_page=100&page=N with per-page ETags.",
+                "Skip private !== false, archived, disabled, or visibility !== 'public'.",
+                "GET https://raw.githubusercontent.com/{full_name}/{default_branch}/alri-opendocs.arod with per-repository ETag (If-None-Match); 304 reuses both the index entry and the cached document.",
+                "Validate the manifest (JSON Schema + canonical division + repository identity match) and, when enforcement is on, require a bound ownership record (source.ownership.sha256).",
+                "Compute SHA-256 over the exact bytes returned by GitHub and cache those bytes verbatim.",
+                "Resolve the branch head SHA (/repos/{full}/{branch}/git/ref/heads/{branch}) to record the commit that produced the document, and carry lead, ownership_sha256 and docs_updated_at from the manifest into the index entry.",
+                "Persist the consolidated index (temp + fsync + rename) and each document under data/docs/<division>/<repo>.json; documents that leave the index are deleted.",
+                "On failure, keep the previous entry and cached document; after 5 consecutive failures the circuit breaker opens for 30 s."
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "If the index survives a restart but the document cache does not, the next sync refetches the bytes even when GitHub answers 304 — the worker never serves a document it cannot vouch for."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "4.3 API contracts"
+            },
+            {
+              "type": "api_endpoint",
+              "method": "GET",
+              "path": "/arapi/opendocs/index.json",
+              "description": "light catalogue, no raw URLs:"
+            },
+            {
+              "type": "code",
+              "language": "json",
+              "code": "{\n  \"schema_version\": \"1.0.0\",\n  \"generated_at\": \"2026-12-10T16:00:00.000Z\",\n  \"sync_interval_seconds\": 60,\n  \"divisions\": [\n    {\n      \"id\": \"alri-development\",\n      \"name\": \"ALRI Development\",\n      \"repositories\": [\n        {\n          \"name\": \"example-sdk\",\n          \"full_name\": \"alrigroup/example-sdk\",\n          \"title\": \"Example SDK\",\n          \"division\": \"ALRI Development\",\n          \"division_id\": \"alri-development\",\n          \"team\": \"Core Infrastructure\",\n          \"version\": \"1.2.0\",\n          \"license\": \"ARGLP\",\n          \"status\": \"stable\",\n          \"github_url\": \"https://github.com/alrigroup/example-sdk\",\n          \"doc_endpoint\": \"/arapi/opendocs/docs/alri-development/example-sdk\",\n          \"sha256\": \"e3b0c442…\",\n          \"ref\": \"<commit>\",\n          \"updated_at\": \"2026-12-10T12:00:00.000Z\",\n          \"lead\": \"alexsanderalri\",\n          \"ownership_sha256\": \"<64-hex digest of alri-responsibility.arord>\",\n          \"docs_updated_at\": \"2026-12-10T11:00:00.000Z\"\n        }\n      ]\n    }\n  ]\n}"
+            },
+            {
+              "type": "paragraph",
+              "text": "Headers: Content-Type: application/json; charset=utf-8, Cache-Control: public, max-age=15, strong ETag (SHA-256 of the JSON body), X-Content-Type-Options: nosniff, X-ALRI-Trace-ID. 304 is returned for a matching If-None-Match."
+            },
+            {
+              "type": "api_endpoint",
+              "method": "GET",
+              "path": "/arapi/opendocs/docs/:division/:repo",
+              "description": "validated, pre-processed document:"
+            },
+            {
+              "type": "code",
+              "language": "text",
+              "code": "200  Content-Type: application/json; charset=utf-8\n     ETag: \"<sha256>\"\n     Cache-Control: public, max-age=30\n     X-Content-Type-Options: nosniff\n     X-ALRI-Trace-ID: <uuid>\n\n     <exact manifest bytes as GitHub served them>\n\n304  If-None-Match matches the document digest (no body)\n404  unknown division, unknown repository, private repository or invalid slug"
+            },
+            {
+              "type": "paragraph",
+              "text": "Slugs are validated before lookup: :division must match ^[a-z0-9-]{1,64}$ and :repo ^[A-Za-z0-9._-]{1,128}$, with ./.. rejected. Traversal, uppercase divisions, extra path segments and percent-encoded separators all answer 404."
+            },
+            {
+              "type": "api_endpoint",
+              "method": "GET",
+              "path": "/arapi/opendocs/health",
+              "description": "(cache no-store):"
+            },
+            {
+              "type": "code",
+              "language": "json",
+              "code": "{\n  \"status\": \"ok\",\n  \"last_sync_at\": \"2026-12-10T16:00:00.000Z\",\n  \"last_sync_status\": \"success\",\n  \"sync_interval_seconds\": 60,\n  \"circuit_breaker\": \"CLOSED\",\n  \"indexed_repos\": 4,\n  \"cached_docs_count\": 4,\n  \"require_ownership\": true,\n  \"declared_ownership\": 4\n}"
+            },
+            {
+              "type": "paragraph",
+              "text": "Only GET/HEAD are accepted; everything else is 404/405."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "5-threat-model",
+          "order": 6,
+          "title": "5. Threat Model",
+          "blocks": [
+            {
+              "type": "table",
+              "headers": [
+                "Threat",
+                "Control"
+              ],
+              "rows": [
+                [
+                  "Tampered document in transit",
+                  "SHA-256 from the index, verified in-browser before parsing."
+                ],
+                [
+                  "Malicious Markdown",
+                  "Manifest only carries typed blocks; the renderer never evaluates HTML."
+                ],
+                [
+                  "SVG script injection",
+                  ".svg rendered via <img> only, never inlined."
+                ],
+                [
+                  "Index tampering",
+                  "doc_endpoint shape validation + digest format validation in normalizeIndex."
+                ],
+                [
+                  "Path traversal (API)",
+                  "Slug regexes plus ./.. rejection before any store lookup."
+                ],
+                [
+                  "Private repository leak",
+                  "Worker discards anything not explicitly public before content fetch."
+                ],
+                [
+                  "Token exfiltration",
+                  "Token read from env, never logged (redactContext), never sent to the browser."
+                ],
+                [
+                  "SSRF",
+                  "Worker only talks to api.github.com / raw.githubusercontent.com; redirects disabled."
+                ],
+                [
+                  "Document DoS",
+                  "5 MiB cap on worker fetch and browser read; parser caps chapters/sections/blocks."
+                ],
+                [
+                  "Cache poisoning on disk",
+                  "Cached documents are only loaded when their digest matches the persisted index."
+                ],
+                [
+                  "Ownership spoofing",
+                  "lead and ownership_sha256 travel inside the digest-verified manifest; a repository without a bound record is not indexed."
+                ],
+                [
+                  "Impersonation in credits",
+                  "Credits render only metadata.lead from the manifest plus a link to GitHub; the browser never fetches or trusts a third party."
+                ]
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Residual risk: the ownership record is bound by digest, not signed, so a compromised GitHub account could rotate the lead and recompile coherently. Signed manifests are future work."
+            },
+            {
+              "type": "paragraph",
+              "text": "Other residual risk: the worker trusts GitHub's bytes at sync time. Pinning the recorded ref and verifying the digest removes CDN races but does not protect against a compromised GitHub account; that requires signed manifests (future work)."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "6-deployment",
+          "order": 7,
+          "title": "6. Deployment",
+          "blocks": [
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "6.1 ARWE"
+            },
+            {
+              "type": "paragraph",
+              "text": "config.arwe declares opendocs-web on 127.0.0.1:3016, host opendocs.alrigroup.com / opendocs.localhost, route.path=/*, and the single [unit:main] bundle."
+            },
+            {
+              "type": "paragraph",
+              "text": "Vite copies public/ into dist/, so ARWE packs robots.txt, sitemap.xml, favicon.svg, og.png, apple-touch-icon.png, the three fonts/*.woff2 files and their OFL licenses as ordinary static sections. node rebuild.mjs adds dist/LICENSE.txt for the footer link. ARWE serves all of them from the container with the matching content type (font/woff2, image/png, text/plain)."
+            },
+            {
+              "type": "paragraph",
+              "text": "The sitemap lists the portal root only: documents are fragment routes (/#/docs/…), which a crawler treats as the same resource. Real per-document URLs need History API routing plus an ARWE fallback route."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "6.2 ARWS"
+            },
+            {
+              "type": "paragraph",
+              "text": "/arapi/opendocs/* must route to 127.0.0.1:9680:"
+            },
+            {
+              "type": "code",
+              "language": "ini",
+              "code": "\"opendocs.alrigroup.com/arapi/opendocs/*\" = 127.0.0.1:9680\n\"opendocs.localhost/arapi/opendocs/*\"     = 127.0.0.1:9680"
+            },
+            {
+              "type": "paragraph",
+              "text": "Headers required by the app: ETag, Content-Length and X-ALRI-Trace-ID must pass through unchanged; do not enable response compression on /arapi/opendocs/* (the digest is compared over the raw bytes)."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "6.3 Content-Security-Policy"
+            },
+            {
+              "type": "paragraph",
+              "text": "The browser needs only same-origin connectivity:"
+            },
+            {
+              "type": "code",
+              "language": "text",
+              "code": "default-src 'self';\nscript-src 'self';\nstyle-src 'self' 'unsafe-inline';\nfont-src 'self';\nimg-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.alrigroup.com;\nconnect-src 'self';\nmedia-src 'self';\nobject-src 'none';\nbase-uri 'self';\nform-action 'none';"
+            },
+            {
+              "type": "paragraph",
+              "text": "vite.config.ts injects that policy as a <meta http-equiv=\"Content-Security-Policy\"> tag only for the production build. It is not committed in index.html because the Vite dev server needs inline React Refresh code; the development server therefore keeps its own relaxed policy. The ARWE header (core/arwe_server.c) is still permissive ('unsafe-inline', 'unsafe-eval', connect-src https:), but a meta policy and a header policy are enforced together, so the stricter meta policy wins in the browser. The gateway header must still be tightened before go-live."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "6.4 ALRIOS packaging"
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                "opendocs.web.arappmake (runtime native): node rebuild.mjs → $ARWE_BUILD build . --out $STAGING/build.",
+                "opendocs.worker.arappmake (runtime node): npm run build:worker + production dependency staging. data/docs/ is runtime state, created on first sync."
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Both manifests must be validated on an ALRIOS staging host before the first release (armake was not available in this environment)."
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "7-testing",
+          "order": 8,
+          "title": "7. Testing",
+          "blocks": [
+            {
+              "type": "code",
+              "language": "bash",
+              "code": "npm test        # 73 tests (frontend, worker, exports, delivery invariants)\nnpm run check   # tsc (frontend + worker)\nnode rebuild.mjs"
+            },
+            {
+              "type": "paragraph",
+              "text": "Coverage:"
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                "Crypto/integrity: known SHA-256 vector, constant-time comparison, mismatch rejection, unsafe endpoint rejection, oversized payload rejection.",
+                "Parser: unknown blocks dropped, broken structures fail closed.",
+                "Sync engine: private/archived filtering, 304 reuse, schema failure, identity mismatch, non-canonical division, registry ordering, commit pinning, document caching.",
+                "Delivery: index carries doc_endpoint and no raw URLs; document route returns 200/304/404/405 with the digest as ETag; traversal, uppercase divisions and extra segments are rejected.",
+                "Store: atomic index and document persistence, stale-digest eviction, pruning.",
+                "Client: fetches only /arapi/opendocs/*, verifies the digest before parsing, maps 404 to not_found, reports crypto_unavailable when crypto.subtle is absent (for example on an insecure origin), and contains no GitHub host in its source."
+              ]
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "8-local-demo-environment",
+          "order": 9,
+          "title": "8. Local Demo Environment",
+          "blocks": [
+            {
+              "type": "paragraph",
+              "text": "npm run demo boots the whole stack on loopback, offline:"
+            },
+            {
+              "type": "code",
+              "language": "text",
+              "code": "dev/build-corpus.mjs   compile real docs with opendocs-compiler  → dev/corpus/*.arod + corpus.json\ndev/ownership/         generated .arord fixtures for repos that have not migrated\ndev/mock-github.mjs    GitHub simulator on 127.0.0.1:9681 (worker-only dependency)\nworker                 real worker on 127.0.0.1:9680 with a 60 s interval\nvite                   portal on 127.0.0.1:5173, proxying /arapi/opendocs to the worker"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "8.1 Corpus"
+            },
+            {
+              "type": "paragraph",
+              "text": "dev/build-corpus.mjs discovers every git repository under the ALRI GROUP application directory that ships a README.md, then compiles only the public ones — by default the two names in dev/public-repositories.json (opendocs-compiler, opendocs.web). Every other checkout is recorded in corpus.json as private: true and is never compiled or served, so the worker's visibility filter is exercised rather than bypassed. Production reads GitHub's visibility field; the demo never guesses it. Set OPENDOCS_DEMO_PUBLIC=a,b to widen the list."
+            },
+            {
+              "type": "paragraph",
+              "text": "Ownership is not invented by the script. A repository that ships its own alri-responsibility.arord uses it verbatim; the rest get a generated fixture under dev/ownership/<repo>/, serialized and re-parsed by the real strict grammar. The manifest records the basename it hashed, so a fixture is never mistaken for a committed declaration. Every generated fixture defaults to ARGLP. Set OPENDOCS_DEMO_ROOTS=/path/a:/path/b to widen or replace the scan, and OPENDOCS_DEMO_LEAD=<handle> to change the fixture lead."
+            },
+            {
+              "type": "paragraph",
+              "text": "Three synthetic decoys are added on top: one private, one archived and one public without a manifest. Together with the private checkouts and the two public repositories, the expected sync line is indexed: 2, skipped: 20 out of 22 candidates."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "8.2 Simulator endpoints"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Endpoint",
+                "Purpose"
+              ],
+              "rows": [
+                [
+                  "GET /orgs/:org/repos",
+                  "Repository list with every compiled repository plus the decoys."
+                ],
+                [
+                  "GET /repos/:owner/:repo/git/ref/heads/:branch",
+                  "Commit SHA recorded for provenance."
+                ],
+                [
+                  "GET /raw/:owner/:repo/:ref/alri-opendocs.arod",
+                  "Manifest bytes with ETag."
+                ]
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "ETag semantics mirror GitHub (If-None-Match → 304), so the worker's caching path is exercised rather than bypassed. There is no authentication and no rate limit."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "8.3 Guardrails"
+            },
+            {
+              "type": "table",
+              "headers": [
+                "Control",
+                "Where"
+              ],
+              "rows": [
+                [
+                  "Worker refuses a local origin without OPENDOCS_ALLOW_LOCAL_SOURCE=1",
+                  "worker/src/config.ts"
+                ],
+                [
+                  "Local origin must be http on loopback and a bare origin",
+                  "worker/src/config.ts"
+                ],
+                [
+                  "Browser accepts only /arapi/opendocs/docs/... endpoints",
+                  "src/services/opendocsClient.ts"
+                ],
+                [
+                  "SHA-256 is still verified before parsing",
+                  "src/services/opendocsClient.ts"
+                ],
+                [
+                  "Document cache only loads files matching the persisted index",
+                  "worker/src/docStore.ts"
+                ],
+                [
+                  "Worker rejects a manifest without a bound ownership record",
+                  "worker/src/sync.ts"
+                ],
+                [
+                  "Only a compiled manifest can claim a lead; the browser never guesses",
+                  "src/services/opendocsClient.ts"
+                ]
+              ]
+            },
+            {
+              "type": "paragraph",
+              "text": "Verified manually in headless Chromium: only the two public repositories are listed, the 17 private checkouts plus the three decoys are skipped, both color themes render, and with the simulator stopped the portal still renders the opened document because the browser never needed it."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "8.4 What the demo does not cover"
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                "ARWS routing, CSP enforcement and ALRIOS packaging (need staging).",
+                "GitHub rate limits, pagination beyond one page and token authentication.",
+                "HTTP/2, TLS and CDN caching behaviour."
+              ]
+            },
+            {
+              "type": "divider"
+            }
+          ]
+        },
+        {
+          "id": "9-known-issues-and-next-steps",
+          "order": 10,
+          "title": "9. Known Issues and Next Steps",
+          "blocks": [
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                "Schema duplication: worker/schema/*.json is a copy of opendocs-compiler/schema/*.json. A CI check (or a published package) should fail when the two diverge.",
+                "ARWE header CSP (core/arwe_server.c) is still permissive ('unsafe-inline', 'unsafe-eval', connect-src https:). The build-time meta policy is stricter and is enforced alongside it, but the gateway header itself should be tightened on staging so the guarantee does not depend on the HTML tag.",
+                "Image delivery: images still load from raw.githubusercontent.com. A future GET /arapi/opendocs/assets/:division/:repo/* cache route would remove the last client-side GitHub dependency and allow img-src 'self' data:.",
+                "Visual design: current UI uses the real tokens but is intentionally structural; Fase 3 applies the full Sovereign Monochrome polish.",
+                "Observability: X-ALRI-Trace-ID is propagated but not yet exported to any metrics sink.",
+                "Demo ownership may be generated, not declared: only opendocs-compiler and opendocs.web commit an alri-responsibility.arord. Any repository added to dev/public-repositories.json without a committed record gets a fixture under dev/ownership/, so the demo exercises the real grammar without editing third-party repositories. Onboarding a repository means committing its record and adding its name to the public list.",
+                "Contributors are a link, not a list: the panel links to GitHub because fetching /repos/:owner/:repo/contributors would reintroduce a third-party origin (and a rate limit). A worker-side cache (GET /arapi/opendocs/contributors/:division/:repo) would allow rendering logins without breaking connect-src 'self'.",
+                "Ownership is digest-bound, not signed: a compromised GitHub account could rotate the lead and recompile coherently. Signed manifests remain future work."
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "source": {
+    "docs_ref": "888d6fd8cd4cdca569f1a031eec9faddbc2ec8c3",
+    "docs_updated_at": "2026-12-10T21:58:10.000Z",
+    "ownership": {
+      "path": "alri-responsibility.arord",
+      "sha256": "e704511544bf6c56cbc4bb136cb2572a08ac8a67fe6c03bf001ebeb48be430d7"
+    }
+  }
+}

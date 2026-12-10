@@ -757,7 +757,25 @@
             {
               "type": "heading",
               "level": 3,
-              "text": "8.3 Guardrails"
+              "text": "8.3 Live organization"
+            },
+            {
+              "type": "paragraph",
+              "text": "npm run demo:live skips sections 8.1 and 8.2 entirely: the worker runs in live mode against https://api.github.com and https://raw.githubusercontent.com, with no simulator, no corpus and no local-endpoint opt-in. It is the same code path as production, only on loopback:"
+            },
+            {
+              "type": "code",
+              "language": "text",
+              "code": "worker   real worker on 127.0.0.1:9680, OPENDOCS_DATA_DIR=dev/.state-live, 5 min interval\nvite     portal on 127.0.0.1:5173, proxying /arapi/opendocs to the worker"
+            },
+            {
+              "type": "paragraph",
+              "text": "OPENDOCS_GITHUB_TOKEN is optional for public repositories. One sync costs two REST requests per repository and the unauthenticated limit is 60 per hour, so a token is recommended. Repositories without a committed alri-opendocs.arod or alri-responsibility.arord are reported and skipped; they are never synthesized."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "8.4 Guardrails"
             },
             {
               "type": "table",

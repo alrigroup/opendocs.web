@@ -467,7 +467,23 @@ line is `indexed: 2, skipped: 20` out of 22 candidates.
 ETag semantics mirror GitHub (`If-None-Match` → `304`), so the worker's caching path is exercised
 rather than bypassed. There is no authentication and no rate limit.
 
-### 8.3 Guardrails
+### 8.3 Live organization
+
+`npm run demo:live` skips sections 8.1 and 8.2 entirely: the worker runs in live mode against
+`https://api.github.com` and `https://raw.githubusercontent.com`, with no simulator, no corpus and
+no local-endpoint opt-in. It is the same code path as production, only on loopback:
+
+```text
+worker   real worker on 127.0.0.1:9680, OPENDOCS_DATA_DIR=dev/.state-live, 5 min interval
+vite     portal on 127.0.0.1:5173, proxying /arapi/opendocs to the worker
+```
+
+`OPENDOCS_GITHUB_TOKEN` is optional for public repositories. One sync costs two REST requests per
+repository and the unauthenticated limit is 60 per hour, so a token is recommended. Repositories
+without a committed `alri-opendocs.arod` or `alri-responsibility.arord` are reported and skipped;
+they are never synthesized.
+
+### 8.4 Guardrails
 
 | Control | Where |
 | :--- | :--- |

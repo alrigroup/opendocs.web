@@ -41,6 +41,7 @@ npm run build:worker   # worker -> worker/dist/
 npm run build:all      # rebuild.mjs: build + dist/main.arhtml + ARWE invariant checks
 npm run dev            # Vite dev server (proxies /arapi/opendocs to :9680)
 npm run demo           # offline stack: corpus + GitHub simulator + worker + Vite
+npm run demo:live      # worker in live mode against github.com/alrigroup + Vite
 npm run design:scan    # heuristic audit for landing-page tells (gradients, orbs, hype copy)
 npm run demo:corpus    # recompile dev/corpus from real local documentation
 ```

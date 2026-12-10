@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "ALRI GROUP OpenDocs — public documentation portal",
+  "description": "ALRI GROUP OpenDocs \u2014 public documentation portal",
   "author": "ALRI Development <dev@alrigroup.com>",
   "license": "ARGLP",
   "engines": {
@@ -20,6 +20,7 @@
     "test:worker": "vitest run --dir worker",
     "check": "tsc -b tsconfig.app.json tsconfig.node.json --noEmit && tsc -p worker/tsconfig.json --noEmit",
     "demo": "node dev/demo.mjs",
+    "demo:live": "node dev/demo-live.mjs",
     "demo:corpus": "node dev/build-corpus.mjs",
     "demo:mock": "node dev/mock-github.mjs",
     "design:scan": "node scripts/design-scan.mjs"

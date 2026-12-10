@@ -102,6 +102,23 @@ Only the worker talks to the simulator: the portal keeps using `/arapi/opendocs/
 production. The simulator is reachable through a single explicit opt-in
 (`OPENDOCS_ALLOW_LOCAL_SOURCE=1`) and only on `127.0.0.1`.
 
+## Local demo (live organization)
+
+`npm run demo:live` boots the same stack against the real `alrigroup` organization instead of the
+simulator: worker on `:9680` in live mode (`api.github.com` + `raw.githubusercontent.com`) and Vite
+on `:5173`. Every public repository listed by GitHub is read for real, its `alri-opendocs.arod`
+digest is verified before parsing and the ownership record is enforced exactly as in production.
+No simulation, no corpus, no local overrides.
+
+```bash
+OPENDOCS_GITHUB_TOKEN=... npm run demo:live
+# portal        http://127.0.0.1:5173/
+# index API     http://127.0.0.1:9680/arapi/opendocs/index.json
+```
+
+The token is optional for public repositories, but one sync costs two REST requests per
+repository and the unauthenticated limit is 60 per hour. State lives in `dev/.state-live/`.
+
 ## Configuration & Usage
 
 Without the demo, local development runs Vite on `:5173` and proxies `/arapi/opendocs` to the

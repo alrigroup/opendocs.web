@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!--
+    OpenDocs is a single-page reader: the library and every document render from the
+    same entry document, so the canonical crawlable URL is the portal root.
+    Document deep links are fragment routes (/#/docs/<division>/<repository>) and are
+    intentionally not listed: a fragment is not a separate resource for a crawler.
+  -->
+  <url>
+    <loc>https://opendocs.alrigroup.com/</loc>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>

@@ -315,6 +315,11 @@ that requires signed manifests (future work).
 `config.arwe` declares `opendocs-web` on `127.0.0.1:3016`, host `opendocs.alrigroup.com` /
 `opendocs.localhost`, `route.path=/*`, and the single `[unit:main]` bundle.
 
+`public/robots.txt` and `public/sitemap.xml` are copied by Vite into `dist/`, so ARWE packs them as
+ordinary static sections and serves `/robots.txt` and `/sitemap.xml` from the container. The sitemap
+lists the portal root only: documents are fragment routes (`/#/docs/…`), which a crawler treats as
+the same resource. Real per-document URLs need History API routing plus an ARWE fallback route.
+
 ### 6.2 ARWS
 
 `/arapi/opendocs/*` must route to `127.0.0.1:9680`:

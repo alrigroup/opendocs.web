@@ -1,0 +1,9 @@
+# OpenDocs — ALRI GROUP public documentation portal
+# https://opendocs.alrigroup.com/
+
+User-agent: *
+Allow: /
+# The gateway API is not a page: keep crawlers on the document surface.
+Disallow: /arapi/
+
+Sitemap: https://opendocs.alrigroup.com/sitemap.xml

@@ -1,0 +1,192 @@
+/*
+ * Copyright (c) 2026 ALRIGROUP and its affiliates.
+ * Engineered and maintained by ALRI Development.
+ *
+ * Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).
+ */
+
+import type { ArodDocument, IndexDivision, IndexPayload, IndexRepository, IntegrityFailure } from '../types/arod';
+import { ArodParseError, parseArodDocument } from '../utils/arod';
+import { constantTimeHexEqual, sha256Hex } from '../utils/crypto';
+import { isManifestUrl } from '../utils/sanitize';
+
+export const MAX_MANIFEST_BYTES = 5 * 1024 * 1024;
+const INDEX_ENDPOINT = '/arapi/opendocs/index.json';
+const SHA256 = /^[a-f0-9]{64}$/;
+
+export class IntegrityError extends Error {
+  constructor(
+    public readonly failure: IntegrityFailure,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'IntegrityError';
+  }
+}
+
+/** Fetches the worker index and keeps only structurally valid entries. */
+export async function fetchIndex(signal?: AbortSignal): Promise<IndexPayload> {
+  let response: Response;
+  try {
+    response = await fetch(INDEX_ENDPOINT, {
+      signal,
+      cache: 'no-store',
+      credentials: 'omit',
+      headers: { Accept: 'application/json' },
+    });
+  } catch (error) {
+    if ((error as Error).name === 'AbortError') throw error;
+    throw new IntegrityError('network', 'Unable to reach the OpenDocs index.');
+  }
+
+  if (!response.ok) {
+    throw new IntegrityError('http', `Index request failed with HTTP ${response.status}.`);
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new IntegrityError('invalid_json', 'Index payload is not valid JSON.');
+  }
+
+  return normalizeIndex(payload);
+}
+
+/**
+ * Downloads a manifest and verifies its SHA-256 against the trusted index before parsing.
+ * Any mismatch discards the payload without parsing it.
+ */
+export async function fetchVerifiedDocument(
+  entry: IndexRepository,
+  signal?: AbortSignal,
+): Promise<{ document: ArodDocument; sha256: string }> {
+  if (!isManifestUrl(entry.arod_raw_url)) {
+    throw new IntegrityError('unsafe_url', 'Manifest URL is not an allowlisted GitHub raw URL.');
+  }
+  if (!SHA256.test(entry.sha256)) {
+    throw new IntegrityError('invalid_schema', 'Index entry carries an invalid SHA-256 digest.');
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(entry.arod_raw_url, {
+      signal,
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      headers: { Accept: 'application/json' },
+    });
+  } catch (error) {
+    if ((error as Error).name === 'AbortError') throw error;
+    throw new IntegrityError('network', 'Unable to download the documentation manifest.');
+  }
+
+  if (!response.ok) {
+    throw new IntegrityError('http', `Manifest request failed with HTTP ${response.status}.`);
+  }
+
+  const declared = response.headers.get('content-length');
+  if (declared && Number.parseInt(declared, 10) > MAX_MANIFEST_BYTES) {
+    throw new IntegrityError('too_large', 'Manifest exceeds the 5 MiB limit.');
+  }
+
+  const buffer = await response.arrayBuffer();
+  if (buffer.byteLength > MAX_MANIFEST_BYTES) {
+    throw new IntegrityError('too_large', 'Manifest exceeds the 5 MiB limit.');
+  }
+
+  const digest = await sha256Hex(buffer);
+  if (!constantTimeHexEqual(digest, entry.sha256)) {
+    throw new IntegrityError(
+      'hash_mismatch',
+      `Integrity check failed: expected ${entry.sha256.slice(0, 12)}…, received ${digest.slice(0, 12)}….`,
+    );
+  }
+
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    throw new IntegrityError('invalid_json', 'Manifest is not valid UTF-8.');
+  }
+
+  try {
+    return { document: parseArodDocument(text), sha256: digest };
+  } catch (error) {
+    if (error instanceof ArodParseError) {
+      throw new IntegrityError(error.kind, error.message);
+    }
+    throw new IntegrityError('invalid_schema', 'Manifest failed schema validation.');
+  }
+}
+
+export function normalizeIndex(value: unknown): IndexPayload {
+  if (!isRecord(value) || value.schema_version !== '1.0.0' || !Array.isArray(value.divisions)) {
+    throw new IntegrityError('invalid_schema', 'Index payload does not match schema 1.0.0.');
+  }
+
+  const divisions: IndexDivision[] = [];
+  for (const division of value.divisions) {
+    if (!isRecord(division)) continue;
+    const id = asString(division.id);
+    const name = asString(division.name);
+    if (!id || !name || !Array.isArray(division.repositories)) continue;
+
+    const repositories: IndexRepository[] = [];
+    for (const repository of division.repositories) {
+      const entry = normalizeRepository(repository, id, name);
+      if (entry) repositories.push(entry);
+    }
+    if (repositories.length > 0) divisions.push({ id, name, repositories });
+  }
+
+  return {
+    schema_version: '1.0.0',
+    generated_at: asString(value.generated_at) ?? new Date(0).toISOString(),
+    sync_interval_seconds: typeof value.sync_interval_seconds === 'number' ? value.sync_interval_seconds : 0,
+    divisions,
+  };
+}
+
+function normalizeRepository(value: unknown, divisionId: string, divisionName: string): IndexRepository | null {
+  if (!isRecord(value)) return null;
+  const sha256 = asString(value.sha256)?.toLowerCase();
+  const rawUrl = asString(value.arod_raw_url);
+  const fullName = asString(value.full_name);
+  const name = asString(value.name);
+
+  if (!sha256 || !SHA256.test(sha256)) return null;
+  if (!rawUrl || !isManifestUrl(rawUrl)) return null;
+  if (!fullName || !name) return null;
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(fullName)) return null;
+
+  const githubUrl = asString(value.github_url);
+  if (!githubUrl || !/^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(githubUrl)) return null;
+
+  return {
+    name,
+    full_name: fullName,
+    division: asString(value.division) ?? divisionName,
+    division_id: asString(value.division_id) ?? divisionId,
+    team: asString(value.team) ?? 'Unassigned',
+    version: asString(value.version) ?? '0.0.0',
+    license: asString(value.license) ?? 'ARGLP',
+    status: asString(value.status) ?? 'stable',
+    ...(asString(value.description) ? { description: asString(value.description)! } : {}),
+    default_branch: asString(value.default_branch) ?? 'main',
+    github_url: githubUrl,
+    arod_raw_url: rawUrl,
+    sha256,
+    ref: asString(value.ref) ?? 'main',
+    updated_at: asString(value.updated_at) ?? new Date(0).toISOString(),
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}

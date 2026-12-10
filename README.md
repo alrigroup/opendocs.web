@@ -1,0 +1,93 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.alrigroup.com/alridev_full-v-white.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://cdn.alrigroup.com/alridev_full-v-black.png">
+    <img alt="ALRI Development Logo" src="https://cdn.alrigroup.com/alridev_full-v-white.png" width="280">
+  </picture>
+</p>
+
+<h1 align="center">opendocs.web</h1>
+<p align="center"><em>Public documentation portal for every ALRI GROUP open-source project, organized by division and verified in the browser with SHA-256.</em></p>
+
+> **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLR
+> **Tags:** opendocs, portal, arwe, react, vue, documentation
+
+---
+
+## Overview
+
+`opendocs.web` is the public, read-only documentation portal of the ALRI GROUP holding. It
+consumes a consolidated index produced by `opendocs.worker`, downloads each repository's
+`alri-opendocs.arod` manifest directly from GitHub and verifies its SHA-256 digest **before**
+parsing or rendering anything.
+
+The portal is **English only (`en-US`)** and needs no authentication, cookies or user accounts.
+
+## Features
+
+- **Division → repository navigation** with a collapsible sidebar and per-document chapter tree.
+- **Technical-manual reading experience**: cover page, executive summary, interactive table of
+  contents, sequential Previous/Next navigation and a `Cmd/Ctrl+K` search over verified data.
+- **Zero raw HTML**: every block is rendered by typed React/Vue components. No `innerHTML`,
+  `dangerouslySetInnerHTML` or `v-html` exists in the codebase.
+- **Integrity gate**: manifest hash comparison (constant-time, Web Crypto) happens before
+  `JSON.parse`; a mismatch discards the payload and shows a dedicated integrity page.
+- **Sovereign Monochrome** design tokens (dark default, light toggle) aligned with the other
+  ALRI `.web` repositories.
+- **ARWE-compatible bundle**: single `main.js` + `main.css`, no inline scripts or styles.
+
+## Requirements & Building
+
+- Node.js **20 LTS or newer**
+- npm 10+
+
+```bash
+npm ci
+npm run build          # tsc + vite -> dist/main.js + dist/main.css
+npm run build:all      # rebuild.mjs: build + dist/main.arhtml + ARWE invariant checks
+npm run build:worker   # tsc -> worker/dist
+npm test               # Vitest (frontend + worker)
+npm run check          # type-check frontend and worker
+```
+
+## Configuration & Usage
+
+Local development runs Vite on `:5173` and proxies `/arapi/opendocs` to the worker on `:9680`:
+
+```bash
+npm run build:worker
+OPENDOCS_GITHUB_TOKEN=... npm run start:worker
+npm run dev
+```
+
+Worker environment (see `.env.template`):
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `OPENDOCS_GITHUB_TOKEN` | — | Fine-grained PAT, public repositories read-only. |
+| `OPENDOCS_ORG` | `alrigroup` | Organization scanned every cycle. |
+| `OPENDOCS_SYNC_INTERVAL_MS` | `30000` | Polling interval (minimum 30 s). |
+| `OPENDOCS_PORT` | `9680` | Internal API port (bound to `127.0.0.1`). |
+| `OPENDOCS_DATA_DIR` | `data` | Atomic index cache directory. |
+| `OPENDOCS_MAX_REPOS` | `200` | Upper bound of repositories per sync. |
+
+## Part of ALRIOS
+
+Official reference link: https://github.com/alrigroup/alrios
+
+---
+
+## 🏢 Credits & Governance
+
+- **Engineering & Architecture**: **[ALRI Development](https://alrigroup.com)** *(Software & Systems Division)*
+- **Holding & Asset Management**: **[ALRI Group](https://alrigroup.com)** *(Holding Company)*
+- **Licensing**: Governed by **[ARGLR]** owned by ALRI Group.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://cdn.alrigroup.com/alridev_short-v-white.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://cdn.alrigroup.com/alridev_short-v-black.png">
+    <img alt="ARD Seal" src="https://cdn.alrigroup.com/alridev_short-v-white.png" width="80">
+  </picture><br>
+  <sub>© 2026 ALRI Group and its affiliates. Engineered by ALRI Development.</sub>
+</p>

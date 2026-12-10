@@ -1,0 +1,96 @@
+# AGENTS.md — AI Agent Guidance & Repository Rules
+
+> **Target Audience**: Autonomous AI Agents (Antigravity, Claude Code, Cursor, Copilot) & Engineers.
+> **Repository**: `alrigroup/opendocs.web`
+> **Visibility**: Public (ARGLR)
+> **Asset Owner**: ALRI Group | **Engineering**: ALRI Development
+> **License**: ARGLR
+
+---
+
+## 1. Project Mission & Identity
+
+`opendocs.web` is the public documentation portal of ALRI GROUP. It renders the
+`alri-opendocs.arod` manifests produced by `opendocs-compiler`, which are discovered and
+indexed by `opendocs.worker` (shipped in `worker/` within this monorepo).
+
+- **English only (`en-US`)**: every UI string, comment, commit message, error and document must
+  be written in English. No Portuguese, no localized fallbacks.
+- **Zero raw HTML**: rendering goes through typed React/Vue components only. `innerHTML`,
+  `dangerouslySetInnerHTML`, `v-html`, `eval` and `new Function` are forbidden.
+- **Integrity before parsing**: a manifest is hashed with SHA-256 and compared against the
+  trusted index digest before `JSON.parse` is ever called.
+- Normative manifest contract: `worker/schema/arod.schema.json` (vendored from `opendocs-compiler`).
+- Full architecture, threat model and API contracts: `DOCS.md`.
+
+**This repository is public. Never reference private repositories, internal URLs, credentials or
+private infrastructure in code, comments, tests, documentation or commit messages.**
+
+---
+
+## 2. Essential Commands
+
+```bash
+npm ci                 # install (lockfile is committed)
+npm run check          # tsc for frontend + worker (must be zero errors)
+npm test               # Vitest suite (must be 100% green)
+npm run build          # frontend bundle -> dist/main.js + dist/main.css
+npm run build:worker   # worker -> worker/dist/
+npm run build:all      # rebuild.mjs: build + dist/main.arhtml + ARWE invariant checks
+npm run dev            # Vite dev server (proxies /arapi/opendocs to :9680)
+```
+
+CI gate: `npm run check` + `npm test` + `npm run build:worker` + `npm run build:all`.
+
+---
+
+## 3. Repository Layout
+
+| Path | Purpose |
+| :--- | :--- |
+| `src/` | React shell, hooks, services, utils and the Vue documentation island. |
+| `src/components/vue/` | Vue 3.5 `BlockStream.vue` + React bridge `BlockStreamHost.tsx`. |
+| `worker/src/` | Sync engine, GitHub client, index store, HTTP API. |
+| `worker/schema/` | Vendored `arod.schema.json` + `divisions.json`. |
+| `tests/` | Frontend unit tests (crypto, parser, client, index normalization). |
+| `worker/tests/` | Sync engine, API routes, store and configuration tests. |
+| `dist/` | Build output (git-ignored). |
+| `data/` | Worker runtime cache (git-ignored). |
+
+---
+
+## 4. Invariants (never violate)
+
+1. `src/services/opendocsClient.ts` must verify `sha256` with `constantTimeHexEqual` **before**
+   calling `parseArodDocument`.
+2. Manifest URLs must pass `isManifestUrl` (`https://raw.githubusercontent.com/...`).
+3. Image sources must pass `isSafeImage`; links must pass `isSafeLink`.
+4. Unknown block types are dropped silently; structurally broken manifests fail closed with an
+   `IntegrityError`.
+5. The worker never fetches a repository whose `private` field is not exactly `false`.
+6. The worker never logs the GitHub token (`redactContext`).
+7. `dist/main.arhtml` must not contain inline `<script>` or `<style>` blocks.
+8. `OPENDOCS_SYNC_INTERVAL_MS` must stay `>= 30000`.
+
+---
+
+## 5. Change Protocol
+
+- Keep `worker/schema/*.json` byte-identical to `opendocs-compiler/schema/*.json`; update both
+  in the same change whenever the manifest contract evolves.
+- Add a test for every behavioral change in `tests/` or `worker/tests/`.
+- Update `DOCS.md` (and `README.md` when user-facing behavior changes) in the same commit.
+- Commit messages: Conventional Commits, English, imperative mood (`fix(worker): ...`).
+
+---
+
+## 6. Verification Checklist
+
+Before declaring a task complete:
+
+```bash
+npm run check     # zero TypeScript errors
+npm test          # all tests pass
+npm run build:all # ARWE bundle checks pass
+git status        # no unintended files (dist/, data/, node_modules/ ignored)
+```

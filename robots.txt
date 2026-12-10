@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /arapi/
+
+Sitemap: https://opendocs.alrigroup.com/sitemap.xml

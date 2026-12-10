@@ -1,0 +1,21 @@
+ALRIGROUP@APP
+{
+  "alrios_minimal_target": 3,
+  "name": "opendocs-worker",
+  "version": "0.1.0",
+  "runtime": "node",
+  "entry": "worker/dist/index.js",
+  "assets": [
+    "worker/schema/arod.schema.json",
+    "worker/schema/divisions.json"
+  ],
+  "secrets": [
+    "OPENDOCS_GITHUB_TOKEN"
+  ],
+  "permissions": [
+    "fs:state",
+    "net:listen:9680",
+    "net:outbound:api.github.com:443",
+    "net:outbound:raw.githubusercontent.com:443"
+  ]
+}

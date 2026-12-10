@@ -1,0 +1,18 @@
+ALRIGROUP@APP
+{
+  "alrios_minimal_target": 3,
+  "name": "opendocs-web",
+  "version": "0.1.0",
+  "runtime": "native",
+  "entry": "opendocs_web",
+  "assets": [
+    "config.arwe",
+    "build/main.arweb",
+    "robots.txt",
+    "sitemap.xml"
+  ],
+  "secrets": [],
+  "permissions": [
+    "net:listen:3016"
+  ]
+}

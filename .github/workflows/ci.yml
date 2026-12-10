@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Type-check, test and build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: ["20", "22"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check
+        run: npm run check
+
+      - name: Test
+        run: npm test
+
+      - name: Build worker
+        run: npm run build:worker
+
+      - name: Build ARWE bundle
+        run: node rebuild.mjs
+
+      - name: Verify ARWE bundle invariants
+        run: |
+          test -f dist/main.arhtml
+          test -f dist/main.js
+          test -f dist/main.css
+          ! grep -Eq '<script(?![^>]*\bsrc=)[^>]*>' dist/main.arhtml
+          ! grep -Eq '<style' dist/main.arhtml
+
+  forbidden-apis:
+    name: No raw HTML or dynamic code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reject unsafe rendering APIs
+        run: |
+          set -euo pipefail
+          if grep -rnE 'dangerouslySetInnerHTML|v-html|innerHTML|new Function|\beval\(' \
+              --include='*.ts' --include='*.tsx' --include='*.vue' src/ worker/src/; then
+            echo "::error::Forbidden rendering API detected."
+            exit 1
+          fi
+
+      - name: Reject Portuguese copy in public surface
+        run: |
+          set -euo pipefail
+          if grep -rniE '\b(não|repositório|documentação|divisão|configuração|sobre)\b' \
+              --include='*.tsx' --include='*.vue' --include='*.ts' src/; then
+            echo "::error::Non-English copy detected in the public surface."
+            exit 1
+          fi

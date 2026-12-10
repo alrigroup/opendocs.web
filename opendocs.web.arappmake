@@ -1,0 +1,46 @@
+ALRIGROUP@APPMAKE
+{
+  "name": "opendocs-web",
+  "bin": "opendocs.web.arapp",
+  "version": "0.1.0",
+  "runtime": "native",
+  "entry": "opendocs_web",
+  "platforms": {
+    "windows": {
+      "entry": "opendocs_web.exe"
+    },
+    "linux": {
+      "entry": "opendocs_web"
+    },
+    "linux-x64": {
+      "entry": "opendocs_web"
+    },
+    "linux-arm64": {
+      "entry": "opendocs_web"
+    }
+  },
+  "build": {
+    "staging": "$ARCORE/.staging/$APP_NAME",
+    "steps": [
+      {
+        "name": "spa",
+        "cmd": "node rebuild.mjs"
+      },
+      {
+        "name": "arweb",
+        "cmd": "$ARWE_BUILD build . --out $STAGING/build"
+      }
+    ],
+    "cleanup": [
+      "build",
+      "dist"
+    ]
+  },
+  "files": [
+    "opendocs_web",
+    "config.arwe",
+    "build/main.arweb",
+    "robots.txt",
+    "sitemap.xml"
+  ]
+}

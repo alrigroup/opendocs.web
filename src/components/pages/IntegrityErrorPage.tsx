@@ -1,0 +1,111 @@
+/*
+ * Copyright (c) 2026 ALRIGROUP and its affiliates.
+ * Engineered and maintained by ALRI Development.
+ *
+ * Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).
+ */
+
+import { AlertTriangle, RefreshCw, ShieldX } from 'lucide-react';
+import type { DocumentState, IndexRepository } from '../../types/arod';
+
+interface IntegrityErrorPageProps {
+  entry: IndexRepository;
+  state: DocumentState;
+  onRetry: () => void;
+}
+
+const MESSAGES: Record<string, { title: string; detail: string; icon: 'shield' | 'warning' }> = {
+  hash_mismatch: {
+    title: 'Integrity verification failed',
+    detail:
+      'The downloaded manifest does not match the SHA-256 digest published by ALRI GROUP. The document was discarded without being parsed.',
+    icon: 'shield',
+  },
+  unsafe_url: {
+    title: 'Untrusted manifest source',
+    detail: 'The index pointed to a URL outside the allowlisted GitHub raw host. The request was blocked.',
+    icon: 'shield',
+  },
+  invalid_schema: {
+    title: 'Unsupported manifest',
+    detail: 'The manifest is valid JSON but does not match the OpenDocs schema. Nothing was rendered.',
+    icon: 'warning',
+  },
+  invalid_json: {
+    title: 'Malformed manifest',
+    detail: 'The downloaded file is not valid UTF-8 JSON. Nothing was rendered.',
+    icon: 'warning',
+  },
+  too_large: {
+    title: 'Manifest too large',
+    detail: 'The manifest exceeds the 5 MiB limit enforced by the portal and by the worker.',
+    icon: 'warning',
+  },
+  http: {
+    title: 'Manifest unavailable',
+    detail: 'GitHub returned an unsuccessful response while serving the manifest.',
+    icon: 'warning',
+  },
+  network: {
+    title: 'Network error',
+    detail: 'The portal could not reach GitHub. Check your connection and try again.',
+    icon: 'warning',
+  },
+};
+
+export function IntegrityErrorPage({ entry, state, onRetry }: IntegrityErrorPageProps) {
+  const failure = state.failure ?? 'network';
+  const message = MESSAGES[failure] ?? MESSAGES.network;
+
+  return (
+    <section
+      aria-live="assertive"
+      className="mx-auto w-full max-w-2xl rounded-2xl border border-rose-500/25 bg-rose-500/5 px-5 py-6"
+    >
+      <div className="flex items-start gap-3">
+        {message.icon === 'shield' ? (
+          <ShieldX className="mt-0.5 text-rose-400" size={20} />
+        ) : (
+          <AlertTriangle className="mt-0.5 text-amber-400" size={20} />
+        )}
+        <div className="space-y-2">
+          <h2 className="text-lg font-semibold text-zinc-100">{message.title}</h2>
+          <p className="text-sm text-zinc-400">{message.detail}</p>
+          <dl className="space-y-1 font-mono text-[11px] text-zinc-500">
+            <div>
+              <dt className="inline text-zinc-600">repository: </dt>
+              <dd className="inline">{entry.full_name}</dd>
+            </div>
+            <div>
+              <dt className="inline text-zinc-600">expected: </dt>
+              <dd className="inline">{entry.sha256.slice(0, 24)}…</dd>
+            </div>
+            {state.detail && (
+              <div>
+                <dt className="inline text-zinc-600">detail: </dt>
+                <dd className="inline">{state.detail}</dd>
+              </div>
+            )}
+          </dl>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-sm text-zinc-200 transition-colors hover:bg-white/5"
+            >
+              <RefreshCw size={14} /> Retry verification
+            </button>
+            <a
+              href={entry.github_url}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-sm text-zinc-400 transition-colors hover:text-zinc-200"
+            >
+              Inspect on GitHub
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

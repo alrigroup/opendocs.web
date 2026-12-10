@@ -1,0 +1,36 @@
+# Node dependencies & caches
+node_modules/
+.npm
+.pnpm-store
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Worker runtime state (compiled index cache)
+data/
+logs/
+
+# Test artifacts
+coverage/
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Editor & OS artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+
+# Staging & packaging artifacts
+.staging/
+*.arapp
+*.arweb
+opendocs_web
+opendocs_worker

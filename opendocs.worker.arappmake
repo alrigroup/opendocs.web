@@ -1,0 +1,59 @@
+ALRIGROUP@APPMAKE
+{
+  "name": "opendocs-worker",
+  "bin": "opendocs.worker.arapp",
+  "version": "0.1.0",
+  "runtime": "node",
+  "entry": "worker/dist/index.js",
+  "platforms": {
+    "windows": {
+      "entry": "worker/dist/index.js"
+    },
+    "linux": {
+      "entry": "worker/dist/index.js"
+    },
+    "linux-x64": {
+      "entry": "worker/dist/index.js"
+    },
+    "linux-arm64": {
+      "entry": "worker/dist/index.js"
+    }
+  },
+  "build": {
+    "staging": "$ARCORE/.staging/$APP_NAME",
+    "steps": [
+      {
+        "name": "worker",
+        "cmd": "npm run build:worker"
+      },
+      {
+        "name": "deps",
+        "cmd": "npm ci --omit=dev --no-audit --no-fund"
+      }
+    ]
+  },
+  "files": [
+    "worker/dist/index.js",
+    "worker/dist/config.js",
+    "worker/dist/githubApi.js",
+    "worker/dist/indexStore.js",
+    "worker/dist/logger.js",
+    "worker/dist/server.js",
+    "worker/dist/sync.js",
+    "worker/dist/types.js",
+    "worker/dist/validator.js",
+    "worker/schema/arod.schema.json",
+    "worker/schema/divisions.json",
+    "node_modules/ajv",
+    "node_modules/fast-deep-equal",
+    "node_modules/fast-uri",
+    "node_modules/json-schema-traverse",
+    "node_modules/require-from-string",
+    "package.json"
+  ],
+  "description": "OpenDocs synchronization worker and internal index API",
+  "commands": [
+    "sync",
+    "health"
+  ]
+}

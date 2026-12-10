@@ -1,0 +1,29 @@
+# ARWE configuration for the ALRI GROUP OpenDocs portal
+[app]
+name=opendocs-web
+port=3016
+bind=127.0.0.1
+cache_busting=yes
+copyright=Copyright (c) 2026 ALRI GROUP and its affiliates. All rights reserved.
+
+[arws]
+gateway=127.0.0.1:9500
+route.host=opendocs.alrigroup.com, opendocs.localhost
+route.path=/*
+route.mode=production
+route.rl=0
+
+[unit:main]
+source=dist/
+entry=main.arhtml
+route=/
+compile=main.js
+compile.lang=js
+obfuscate=no
+copyright=`/*
+========================================================================
+ALRI GROUP — OPENDOCS PUBLIC DOCUMENTATION PORTAL
+Copyright (c) 2026 ALRIGROUP and its affiliates.
+Built for ALRIOS, ARWE runtime and ARWS layer-7 gateway.
+========================================================================
+*/`

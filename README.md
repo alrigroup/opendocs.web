@@ -50,9 +50,30 @@ npm test               # Vitest (frontend + worker)
 npm run check          # type-check frontend and worker
 ```
 
+## Local demo (offline, real documentation)
+
+`npm run demo` runs the entire stack on loopback with a simulated GitHub, using real
+documentation compiled by `opendocs-compiler`:
+
+```bash
+npm run demo
+# portal        http://127.0.0.1:5173/
+# index API     http://127.0.0.1:9680/arapi/opendocs/index.json
+# mock GitHub   http://127.0.0.1:9681
+```
+
+It compiles `opendocs-compiler` and `opendocs.web` into `dev/corpus/*.arod`, starts a GitHub
+simulator (org listing, refs, raw bytes with ETags) and the real worker pointed at it. Private,
+archived and manifest-less decoy repositories are served too, so the filtering path is visible.
+Nothing leaves the machine and no token is required.
+
+The simulator is reachable only through two explicit opt-ins (`OPENDOCS_ALLOW_LOCAL_SOURCE=1`
+for the worker, `VITE_LOCAL_DOCS=1` for the browser) and only on `127.0.0.1`.
+
 ## Configuration & Usage
 
-Local development runs Vite on `:5173` and proxies `/arapi/opendocs` to the worker on `:9680`:
+Without the demo, local development runs Vite on `:5173` and proxies `/arapi/opendocs` to the
+worker on `:9680`:
 
 ```bash
 npm run build:worker

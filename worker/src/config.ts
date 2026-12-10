@@ -7,6 +7,7 @@
 
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GITHUB_ENDPOINTS, type GitHubEndpoints } from './githubApi.js';
 
 export interface WorkerConfig {
   host: '127.0.0.1';
@@ -18,6 +19,7 @@ export interface WorkerConfig {
   schemaDir: string;
   requestTimeoutMs: number;
   maxRepos: number;
+  endpoints: GitHubEndpoints;
 }
 
 const MIN_INTERVAL_MS = 30_000;
@@ -56,6 +58,45 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
     schemaDir: resolve(env.OPENDOCS_SCHEMA_DIR ?? fileURLToPath(new URL('../schema', import.meta.url))),
     requestTimeoutMs,
     maxRepos,
+    endpoints: resolveEndpoints(env),
+  };
+}
+
+/**
+ * Local simulators are opt-in and loopback-only. `OPENDOCS_LOCAL_GITHUB_URL` must be a bare
+ * http origin (for example `http://127.0.0.1:9681`) and additionally require
+ * `OPENDOCS_ALLOW_LOCAL_SOURCE=1`, so a stray environment variable can never redirect the
+ * worker away from GitHub in a deployed bundle.
+ */
+function resolveEndpoints(env: NodeJS.ProcessEnv): GitHubEndpoints {
+  const raw = env.OPENDOCS_LOCAL_GITHUB_URL?.trim();
+  if (!raw) return GITHUB_ENDPOINTS;
+
+  if (env.OPENDOCS_ALLOW_LOCAL_SOURCE !== '1') {
+    throw new Error('OPENDOCS_LOCAL_GITHUB_URL requires OPENDOCS_ALLOW_LOCAL_SOURCE=1.');
+  }
+
+  let origin: URL;
+  try {
+    origin = new URL(raw);
+  } catch {
+    throw new Error('OPENDOCS_LOCAL_GITHUB_URL must be an absolute URL.');
+  }
+
+  if (origin.protocol !== 'http:') {
+    throw new Error('OPENDOCS_LOCAL_GITHUB_URL must use http.');
+  }
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname)) {
+    throw new Error('OPENDOCS_LOCAL_GITHUB_URL must point at the loopback interface.');
+  }
+  if (origin.pathname !== '/' || origin.search || origin.hash) {
+    throw new Error('OPENDOCS_LOCAL_GITHUB_URL must be a bare origin without a path.');
+  }
+
+  return {
+    api: origin.origin,
+    raw: `${origin.origin}/raw`,
+    local: true,
   };
 }
 

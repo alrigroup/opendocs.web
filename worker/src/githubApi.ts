@@ -8,6 +8,16 @@
 const API_HOST = 'api.github.com';
 const RAW_HOST = 'raw.githubusercontent.com';
 const MAX_MANIFEST_BYTES = 5 * 1024 * 1024;
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+export interface GitHubEndpoints {
+  /** Origin of the REST API, e.g. `https://api.github.com`. */
+  api: string;
+  /** Origin that serves raw file bytes, e.g. `https://raw.githubusercontent.com`. */
+  raw: string;
+  /** True when both origins point at a loopback simulator. */
+  local: boolean;
+}
 
 export interface GitHubRepo {
   name: string;
@@ -42,7 +52,15 @@ export interface GitHubApi {
   listOrgRepos(page: number, perPage: number, etag?: string): Promise<JsonResponse<GitHubRepo[]>>;
   getBranchHead(fullName: string, branch: string): Promise<JsonResponse<GitHubRef>>;
   fetchManifest(url: string, etag?: string): Promise<BinaryResponse>;
+  /** Builds the raw manifest URL for a repository at a given ref. */
+  rawUrl(fullName: string, ref: string, file?: string): string;
 }
+
+export const GITHUB_ENDPOINTS: GitHubEndpoints = {
+  api: `https://${API_HOST}`,
+  raw: `https://${RAW_HOST}`,
+  local: false,
+};
 
 export class GitHubRateLimitError extends Error {
   constructor(message: string) {
@@ -66,6 +84,8 @@ interface ClientOptions {
   token?: string;
   timeoutMs: number;
   userAgent?: string;
+  /** Loopback simulator endpoints; defaults to the public GitHub origins. */
+  endpoints?: GitHubEndpoints;
 }
 
 /** Minimal, SSRF-resistant GitHub client (api.github.com + raw.githubusercontent.com only). */
@@ -74,6 +94,7 @@ export class GitHubClient implements GitHubApi {
   private readonly token?: string;
   private readonly timeoutMs: number;
   private readonly userAgent: string;
+  private readonly endpoints: GitHubEndpoints;
 
   constructor(options: ClientOptions) {
     if (!/^[A-Za-z0-9-]{1,39}$/.test(options.org)) {
@@ -83,6 +104,18 @@ export class GitHubClient implements GitHubApi {
     this.token = options.token;
     this.timeoutMs = options.timeoutMs;
     this.userAgent = options.userAgent ?? 'alrigroup-opendocs-worker';
+    this.endpoints = normalizeEndpoints(options.endpoints ?? GITHUB_ENDPOINTS);
+  }
+
+  rawUrl(fullName: string, ref: string, file = 'alri-opendocs.arod'): string {
+    const [owner, name] = assertFullName(fullName);
+    const segments = ref.split('/');
+    const safeRef =
+      ref.length <= 255 &&
+      segments.every((segment) => /^[A-Za-z0-9._-]{1,255}$/.test(segment) && segment !== '.' && segment !== '..');
+    if (!safeRef) throw new Error('Invalid ref.');
+    if (!/^[A-Za-z0-9._-]{1,128}$/.test(file)) throw new Error('Invalid file name.');
+    return `${this.endpoints.raw}/${owner}/${name}/${segments.map(encodeURIComponent).join('/')}/${file}`;
   }
 
   async listOrgRepos(page: number, perPage: number, etag?: string): Promise<JsonResponse<GitHubRepo[]>> {
@@ -101,8 +134,10 @@ export class GitHubClient implements GitHubApi {
 
   async fetchManifest(url: string, etag?: string): Promise<BinaryResponse> {
     const parsed = new URL(url);
-    if (parsed.protocol !== 'https:' || parsed.hostname !== RAW_HOST) {
-      throw new Error(`Refusing to fetch manifest from untrusted host: ${parsed.hostname}`);
+    const base = new URL(this.endpoints.raw);
+    const trusted = parsed.origin === base.origin && parsed.pathname.startsWith(`${base.pathname}/`);
+    if (!trusted || (!this.endpoints.local && parsed.protocol !== 'https:')) {
+      throw new Error(`Refusing to fetch manifest from untrusted host: ${parsed.origin}`);
     }
 
     const headers: Record<string, string> = {
@@ -132,8 +167,12 @@ export class GitHubClient implements GitHubApi {
   }
 
   private async getJson<T>(path: string, etag?: string): Promise<JsonResponse<T>> {
-    const url = new URL(`https://${API_HOST}${path}`);
-    if (url.protocol !== 'https:' || url.hostname !== API_HOST) {
+    const url = new URL(`${this.endpoints.api}${path}`);
+    const base = new URL(this.endpoints.api);
+    if (url.origin !== base.origin || !url.pathname.startsWith('/')) {
+      throw new Error('Refusing to call an untrusted host.');
+    }
+    if (!this.endpoints.local && (url.protocol !== 'https:' || url.hostname !== API_HOST)) {
       throw new Error('Refusing to call a non-GitHub host.');
     }
 
@@ -194,4 +233,38 @@ function assertFullName(fullName: string): [string, string] {
   const match = /^(?<owner>[A-Za-z0-9-]+)\/(?<name>[A-Za-z0-9._-]+)$/.exec(fullName);
   if (!match?.groups) throw new Error(`Invalid repository full name: ${fullName}`);
   return [match.groups.owner, match.groups.name];
+}
+
+function trimSlash(pathname: string): string {
+  return pathname === '/' ? '' : pathname.replace(/\/+$/, '');
+}
+
+/**
+ * A local simulator is only accepted over plain HTTP on the loopback interface.
+ * Anything else must be the real, TLS-protected GitHub origins.
+ */
+export function normalizeEndpoints(endpoints: GitHubEndpoints): GitHubEndpoints {
+  const api = new URL(endpoints.api);
+  const raw = new URL(endpoints.raw);
+
+  if (endpoints.local) {
+    for (const url of [api, raw]) {
+      if (url.protocol !== 'http:' || !LOOPBACK.has(url.hostname)) {
+        throw new Error('Local GitHub endpoints must use http on the loopback interface.');
+      }
+      if (url.search || url.hash || !/^[A-Za-z0-9._/-]*$/.test(url.pathname)) {
+        throw new Error('Local GitHub endpoints must not carry a query, fragment or unsafe path.');
+      }
+    }
+    return {
+      api: `${api.origin}${trimSlash(api.pathname)}`,
+      raw: `${raw.origin}${trimSlash(raw.pathname)}`,
+      local: true,
+    };
+  }
+
+  if (api.origin !== `https://${API_HOST}` || raw.origin !== `https://${RAW_HOST}`) {
+    throw new Error('Only the official GitHub origins are allowed outside local mode.');
+  }
+  return { api: `https://${API_HOST}`, raw: `https://${RAW_HOST}`, local: false };
 }

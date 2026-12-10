@@ -38,6 +38,7 @@ function main(): void {
   const client = new GitHubClient({
     org: config.org,
     timeoutMs: config.requestTimeoutMs,
+    endpoints: config.endpoints,
     ...(config.token ? { token: config.token } : {}),
   });
 
@@ -71,6 +72,8 @@ function main(): void {
       org: config.org,
       interval_ms: config.intervalMs,
       token_configured: Boolean(config.token),
+      github_mode: config.endpoints.local ? 'local-simulator' : 'live',
+      github_api: config.endpoints.api,
     });
   });
 

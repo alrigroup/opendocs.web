@@ -18,7 +18,10 @@
     "start:worker": "node worker/dist/index.js",
     "test": "vitest run",
     "test:worker": "vitest run --dir worker",
-    "check": "tsc -b tsconfig.app.json tsconfig.node.json --noEmit && tsc -p worker/tsconfig.json --noEmit"
+    "check": "tsc -b tsconfig.app.json tsconfig.node.json --noEmit && tsc -p worker/tsconfig.json --noEmit",
+    "demo": "node dev/demo.mjs",
+    "demo:corpus": "node dev/build-corpus.mjs",
+    "demo:mock": "node dev/mock-github.mjs"
   },
   "dependencies": {
     "ajv": "^8.17.1",

@@ -79,13 +79,18 @@ class FakeApi implements GitHubApi {
   }
 
   async fetchManifest(url: string, etag?: string): Promise<BinaryResponse> {
-    const [, , , owner, name] = url.split('/');
-    const fullName = `${owner}/${name}`;
+    const segments = new URL(url).pathname.split('/').filter(Boolean);
+    const base = segments[0] === 'raw' ? 1 : 0;
+    const fullName = `${segments[base]}/${segments[base + 1]}`;
     this.calls.push(`manifest:${fullName}`);
     const manifestEntry = this.manifests.get(fullName);
     if (!manifestEntry) return { status: 404 };
     if (etag === manifestEntry.etag) return { status: 304, etag: manifestEntry.etag };
     return { status: 200, bytes: new TextEncoder().encode(manifestEntry.body), etag: manifestEntry.etag };
+  }
+
+  rawUrl(fullName: string, ref: string): string {
+    return `https://raw.githubusercontent.com/${fullName}/${ref}/alri-opendocs.arod`;
   }
 }
 

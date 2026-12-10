@@ -11,6 +11,7 @@
 | Item | State |
 | :--- | :--- |
 | Sync worker (`worker/`) | Implemented, tested, running against `alrigroup` |
+| Offline local demo (`npm run demo`) | Implemented, verified end-to-end in Chromium |
 | Integrity gate + renderer | Implemented, tested |
 | Frontend shell / navigation / search | Implemented (wireframe-quality visuals, Fase 1) |
 | Final Sovereign Monochrome polish | Pending (Fase 3, requires board approval) |
@@ -78,7 +79,8 @@ idle → loading → verified
 
 ### 3.4 Security invariants enforced in code
 
-1. Manifest fetch requires `https://raw.githubusercontent.com/...` (`isManifestUrl`).
+1. Manifest fetch requires `https://raw.githubusercontent.com/...` (`isManifestUrl`); the only
+   exception is the explicit loopback simulator behind `VITE_LOCAL_DOCS=1`.
 2. SHA-256 must match the index digest (`constantTimeHexEqual`) **before** `JSON.parse`.
 3. Payload hard cap: 5 MiB (declared and actual size).
 4. Images only from `raw.githubusercontent.com` / `cdn.alrigroup.com`, safe extensions, `<img>` only.
@@ -98,7 +100,9 @@ idle → loading → verified
 ### 4.1 Configuration
 
 See `.env.template`. `loadConfig` validates ports, intervals (minimum 30 s), organization slugs and
-token shape before the process starts.
+token shape before the process starts. `OPENDOCS_LOCAL_GITHUB_URL` (loopback only) plus
+`OPENDOCS_ALLOW_LOCAL_SOURCE=1` switch the client to the demo simulator; without both, the worker
+talks exclusively to the official GitHub origins.
 
 ### 4.2 Sync algorithm
 
@@ -219,7 +223,7 @@ was not available in this environment).
 ## 7. Testing
 
 ```bash
-npm test        # 31 tests
+npm test        # 46 tests (frontend, worker, local-simulator guardrails)
 npm run check   # tsc (frontend + worker)
 node rebuild.mjs
 ```
@@ -227,23 +231,80 @@ node rebuild.mjs
 Coverage:
 
 - **Crypto/integrity**: known SHA-256 vector, constant-time comparison, mismatch rejection,
-  unsafe URL rejection, oversized payload rejection.
+  unsafe URL rejection, oversized payload rejection, loopback manifest verification.
 - **Parser**: unknown blocks dropped, broken structures fail closed.
 - **Sync engine**: private/archived filtering, 304 reuse, schema failure, identity mismatch,
   non-canonical division, registry ordering, commit pinning.
 - **API**: 200/304/404/405, headers, health, atomic store persistence, config validation, log redaction.
+- **Local mode**: endpoint normalization, opt-in requirement, non-loopback rejection, ref traversal.
 
 ---
 
-## 8. Known Issues and Next Steps
+## 8. Local Demo Environment
+
+`npm run demo` boots the whole stack on loopback, offline:
+
+```text
+dev/build-corpus.mjs   compile real docs with opendocs-compiler  → dev/corpus/*.arod + corpus.json
+dev/mock-github.mjs    GitHub simulator on 127.0.0.1:9681
+worker                 real worker on 127.0.0.1:9680 (local-simulator mode)
+vite                   portal on 127.0.0.1:5173 (local manifest allowlist enabled)
+```
+
+### 8.1 Corpus
+
+Sources are the real repositories listed in `dev/build-corpus.mjs`
+(`opendocs-compiler`, and this repository). Each is compiled with the real CLI, pinned to its
+current commit, and recorded in `dev/corpus/corpus.json`. Three decoys are added and served by the
+simulator: one private, one archived and one public without a manifest — the worker must skip all
+three (`skipped: 3` in the sync log).
+
+Generated artifacts live in `dev/corpus/` and `dev/.state/` and are git-ignored.
+
+### 8.2 Simulator endpoints
+
+| Endpoint | Purpose |
+| :--- | :--- |
+| `GET /orgs/:org/repos` | Repository list; returns decoys on purpose (filtering is the worker's job). |
+| `GET /repos/:owner/:repo/git/ref/heads/:branch` | Commit SHA used to pin raw URLs. |
+| `GET /raw/:owner/:repo/:ref/alri-opendocs.arod` | Manifest bytes with `ETag` and CORS. |
+
+ETag semantics mirror GitHub (`If-None-Match` → `304`), so the worker's caching path is exercised
+rather than bypassed. There is no authentication and no rate limit.
+
+### 8.3 Guardrails
+
+| Control | Where |
+| :--- | :--- |
+| Worker refuses a local origin without `OPENDOCS_ALLOW_LOCAL_SOURCE=1` | `worker/src/config.ts` |
+| Local origin must be `http` on loopback and a bare origin | `worker/src/config.ts` |
+| Client accepts the simulator only with `VITE_LOCAL_DOCS=1` and a loopback origin | `src/utils/sanitize.ts` |
+| Local raw URLs must live under `/raw/` of the configured origin | `src/utils/sanitize.ts` |
+| SHA-256 is still verified before parsing, even locally | `src/services/opendocsClient.ts` |
+
+Production builds never set `VITE_LOCAL_DOCS`, so the widened allowlist tree-shakes away. Verified
+manually: running the demo after truncating one manifest byte renders `Integrity verification failed`
+instead of content.
+
+### 8.4 What the demo does not cover
+
+- ARWS routing and ALRIOS packaging (needs staging).
+- GitHub rate limits, pagination beyond one page and token authentication.
+- HTTP/2, TLS and CDN caching behaviour.
+
+---
+
+## 9. Known Issues and Next Steps
 
 1. **Schema duplication**: `worker/schema/*.json` is a copy of `opendocs-compiler/schema/*.json`.
    A CI check (or a published package) should fail when the two diverge.
-2. **Ref parsing**: `refFromUrl` assumes the ref has no `/`. Branch names containing slashes must
-   be pinned to a commit SHA (the normal path) to remain unambiguous.
+2. **Ref parsing**: `refFromUrl` splits on `/raw/` for the simulator and on the absence of that
+   prefix for GitHub. Multi-segment branch names must be pinned to a commit SHA (the normal path).
 3. **ARWE default CSP** (`core/arwe_server.c`) is permissive (`'unsafe-inline'`,
    `'unsafe-eval'`). This portal does not need them; the gateway profile must be tightened on
    staging before go-live.
 4. **Visual design**: current UI uses the real tokens but is intentionally structural; Fase 3
    applies the full Sovereign Monochrome polish.
 5. **Observability**: `X-ALRI-Trace-ID` is propagated but not yet exported to any metrics sink.
+6. **Demo corpus is single-division**: only ALRI Development repositories currently carry the
+   ownership header, so multi-division ordering is covered by unit tests rather than the demo.

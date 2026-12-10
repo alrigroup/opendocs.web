@@ -124,7 +124,7 @@ export class SyncEngine {
     stats: SyncStats,
     warnings: string[],
   ): Promise<IndexedRepository | null> {
-    const branchUrl = `https://raw.githubusercontent.com/${repository.full_name}/${repository.default_branch}/alri-opendocs.arod`;
+    const branchUrl = this.options.api.rawUrl(repository.full_name, repository.default_branch);
     const etag = this.manifestTags.get(repository.full_name);
     const response = await this.options.api.fetchManifest(branchUrl, etag);
 
@@ -198,7 +198,7 @@ export class SyncEngine {
       const head = await this.options.api.getBranchHead(repository.full_name, repository.default_branch);
       const sha = head.data?.object.sha;
       if (sha && /^[a-f0-9]{40}$/.test(sha)) {
-        return `https://raw.githubusercontent.com/${repository.full_name}/${sha}/alri-opendocs.arod`;
+        return this.options.api.rawUrl(repository.full_name, sha);
       }
       warnings.push(`${repository.full_name}: branch head SHA unavailable; using branch URL.`);
     } catch (error) {
@@ -254,9 +254,13 @@ function decodeDocument(bytes: Uint8Array): ArodDocument {
   return JSON.parse(text) as ArodDocument;
 }
 
+/** Extracts the ref segment(s) that precede the manifest file name. */
 function refFromUrl(url: string): string {
-  const match = /raw\.githubusercontent\.com\/[^/]+\/[^/]+\/(?<ref>[^/]+)\//.exec(url);
-  return match?.groups?.ref ?? 'main';
+  const segments = new URL(url).pathname.split('/').filter(Boolean);
+  const marker = segments.lastIndexOf('alri-opendocs.arod');
+  const base = segments[0] === 'raw' ? 1 : 0;
+  if (marker <= base + 2) return 'main';
+  return segments.slice(base + 2, marker).join('/');
 }
 
 export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';

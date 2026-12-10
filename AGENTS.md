@@ -38,6 +38,8 @@ npm run build          # frontend bundle -> dist/main.js + dist/main.css
 npm run build:worker   # worker -> worker/dist/
 npm run build:all      # rebuild.mjs: build + dist/main.arhtml + ARWE invariant checks
 npm run dev            # Vite dev server (proxies /arapi/opendocs to :9680)
+npm run demo           # offline stack: corpus + GitHub simulator + worker + Vite
+npm run demo:corpus    # recompile dev/corpus from real local documentation
 ```
 
 CI gate: `npm run check` + `npm test` + `npm run build:worker` + `npm run build:all`.
@@ -53,9 +55,11 @@ CI gate: `npm run check` + `npm test` + `npm run build:worker` + `npm run build:
 | `worker/src/` | Sync engine, GitHub client, index store, HTTP API. |
 | `worker/schema/` | Vendored `arod.schema.json` + `divisions.json`. |
 | `tests/` | Frontend unit tests (crypto, parser, client, index normalization). |
-| `worker/tests/` | Sync engine, API routes, store and configuration tests. |
+| `worker/tests/` | Sync engine, API routes, store, configuration and local-mode tests. |
+| `dev/` | Offline demo: corpus builder, GitHub simulator and orchestrator. |
 | `dist/` | Build output (git-ignored). |
 | `data/` | Worker runtime cache (git-ignored). |
+| `dev/corpus/`, `dev/.state/` | Demo artifacts (git-ignored). |
 
 ---
 
@@ -71,6 +75,9 @@ CI gate: `npm run check` + `npm test` + `npm run build:worker` + `npm run build:
 6. The worker never logs the GitHub token (`redactContext`).
 7. `dist/main.arhtml` must not contain inline `<script>` or `<style>` blocks.
 8. `OPENDOCS_SYNC_INTERVAL_MS` must stay `>= 30000`.
+9. Local simulator access requires **both** `OPENDOCS_ALLOW_LOCAL_SOURCE=1` (worker) or
+   `VITE_LOCAL_DOCS=1` (browser), and a loopback origin. Never weaken this to an environment
+   variable alone, and never let a local origin reach a production bundle.
 
 ---
 

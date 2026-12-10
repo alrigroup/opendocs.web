@@ -6,6 +6,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import type { DocStore } from './docStore.js';
 import type { GitHubApi, GitHubRepo } from './githubApi.js';
 import type { ManifestValidator } from './validator.js';
 import type { IndexPayload, IndexedRepository, ArodDocument, DivisionRecord } from './types.js';
@@ -16,6 +17,7 @@ const MAX_PAGES = 10;
 export interface SyncEngineOptions {
   api: GitHubApi;
   validator: ManifestValidator;
+  docs: DocStore;
   intervalSeconds: number;
   maxRepos: number;
   now?: () => Date;
@@ -37,7 +39,7 @@ export interface SyncResult {
 
 type EntryMap = Map<string, IndexedRepository>;
 
-/** Deterministic 30-second synchronization engine with ETag reuse. */
+/** Deterministic synchronization engine: fetches, validates and caches complete documents. */
 export class SyncEngine {
   private readonly repoTags = new Map<number, string>();
   private readonly repoPages = new Map<number, GitHubRepo[]>();
@@ -130,17 +132,25 @@ export class SyncEngine {
 
     if (response.status === 304) {
       const previous = this.previous.get(repository.full_name);
-      if (previous) {
+      const cached = previous && this.options.docs.get(previous.division_id, previous.name);
+      if (previous && cached) {
         stats.unchanged += 1;
         return previous;
       }
-      warnings.push(`${repository.full_name}: manifest unchanged but no cached entry exists.`);
-      stats.skipped += 1;
-      return null;
+
+      // The index survived a restart but the document cache did not: refetch the bytes.
+      this.manifestTags.delete(repository.full_name);
+      const retry = await this.options.api.fetchManifest(branchUrl);
+      if (retry.status !== 200 || !retry.bytes) {
+        warnings.push(`${repository.full_name}: manifest unchanged but the cached document is gone.`);
+        stats.skipped += 1;
+        return null;
+      }
+      return this.ingest(repository, retry.bytes, retry.etag, stats, warnings);
     }
 
     if (response.status === 404) {
-      this.previous.delete(repository.full_name);
+      this.forget(repository);
       stats.skipped += 1;
       return null;
     }
@@ -149,9 +159,20 @@ export class SyncEngine {
       throw new Error(`manifest fetch returned HTTP ${response.status}`);
     }
 
-    if (response.etag) this.manifestTags.set(repository.full_name, response.etag);
+    return this.ingest(repository, response.bytes, response.etag, stats, warnings);
+  }
 
-    const document = decodeDocument(response.bytes);
+  /** Validates raw manifest bytes, caches the document verbatim and builds its index entry. */
+  private async ingest(
+    repository: GitHubRepo,
+    bytes: Uint8Array,
+    etag: string | undefined,
+    stats: SyncStats,
+    warnings: string[],
+  ): Promise<IndexedRepository> {
+    if (etag) this.manifestTags.set(repository.full_name, etag);
+
+    const { text, document } = decodeDocument(bytes);
     const validation = this.options.validator.validate(document);
     if (!validation.ok) {
       throw new Error(`invalid manifest: ${validation.issues.join('; ')}`);
@@ -163,30 +184,54 @@ export class SyncEngine {
       );
     }
 
-    const sha256 = createHash('sha256').update(response.bytes).digest('hex');
-    const pinnedUrl = await this.pinnedManifestUrl(repository, branchUrl, warnings);
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const pinnedUrl = await this.pinnedManifestUrl(repository, this.options.api.rawUrl(repository.full_name, repository.default_branch), warnings);
+    const ref = refFromUrl(pinnedUrl);
+    const divisionId = validation.division.id;
+    const name = repository.name;
+
+    // The served payload is byte-identical to the manifest GitHub returned, so the
+    // client can recompute the digest and compare it with the index.
+    this.options.docs.put({
+      division_id: divisionId,
+      name,
+      sha256,
+      json: text,
+      size: bytes.byteLength,
+      fetched_at: (this.options.now?.() ?? new Date()).toISOString(),
+    });
 
     const entry: IndexedRepository = {
-      name: repository.name,
+      name,
       full_name: repository.full_name,
+      title: document.metadata.title,
       division: validation.division.name,
-      division_id: validation.division.id,
+      division_id: divisionId,
       team: document.metadata.team,
       version: document.metadata.version,
       license: document.metadata.license,
       status: document.metadata.status,
       ...(document.metadata.description ? { description: document.metadata.description } : {}),
-      default_branch: repository.default_branch,
       github_url: repository.html_url,
-      arod_raw_url: pinnedUrl,
+      doc_endpoint: `/arapi/opendocs/docs/${divisionId}/${name}`,
       sha256,
-      ref: refFromUrl(pinnedUrl),
+      ref,
       updated_at: document.metadata.updated_at,
     };
 
     this.previous.set(repository.full_name, entry);
     stats.indexed += 1;
     return entry;
+  }
+
+  /** Drops an entry and its cached document when the repository disappears or turns private. */
+  private forget(repository: GitHubRepo): void {
+    const previous = this.previous.get(repository.full_name);
+    if (previous) {
+      this.options.docs.remove(previous.division_id, previous.name);
+      this.previous.delete(repository.full_name);
+    }
+    this.manifestTags.delete(repository.full_name);
   }
 
   private async pinnedManifestUrl(
@@ -249,9 +294,9 @@ export function isIndexable(repository: GitHubRepo): boolean {
   return true;
 }
 
-function decodeDocument(bytes: Uint8Array): ArodDocument {
+function decodeDocument(bytes: Uint8Array): { text: string; document: ArodDocument } {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  return JSON.parse(text) as ArodDocument;
+  return { text, document: JSON.parse(text) as ArodDocument };
 }
 
 /** Extracts the ref segment(s) that precede the manifest file name. */

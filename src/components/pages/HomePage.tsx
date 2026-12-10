@@ -96,7 +96,7 @@ export function HomePage({ index, loading, error, onReload }: HomePageProps) {
 
         {!loading && !error && repositories.length === 0 && (
           <p className="rounded-2xl border border-white/10 px-4 py-6 text-sm text-zinc-500">
-            No repositories are indexed yet. The synchronization worker scans the organization every 30
+            No repositories are indexed yet. The synchronization worker scans the organization every 60
             seconds; repositories without a committed <code className="font-mono">alri-opendocs.arod</code>{' '}
             are intentionally ignored.
           </p>
@@ -118,9 +118,9 @@ export function HomePage({ index, loading, error, onReload }: HomePageProps) {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-1">
-                          <p className="font-medium text-zinc-100">{repository.name}</p>
+                          <p className="font-medium text-zinc-100">{repository.title}</p>
                           <p className="text-sm text-zinc-500">
-                            {repository.description ?? 'Technical documentation for this project.'}
+                            {repository.description ?? `Documentation for ${repository.full_name}.`}
                           </p>
                         </div>
                         <ArrowUpRight
@@ -156,7 +156,7 @@ export function HomePage({ index, loading, error, onReload }: HomePageProps) {
           },
           {
             icon: Workflow,
-            title: 'Synced every 30s',
+            title: 'Synced every 60s',
             text: 'The worker indexes the public organization with ETags and never touches private repositories.',
           },
         ].map(({ icon: Icon, title, text }) => (

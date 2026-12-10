@@ -18,7 +18,9 @@ indexed by `opendocs.worker` (shipped in `worker/` within this monorepo).
   be written in English. No Portuguese, no localized fallbacks.
 - **Zero raw HTML**: rendering goes through typed React/Vue components only. `innerHTML`,
   `dangerouslySetInnerHTML`, `v-html`, `eval` and `new Function` are forbidden.
-- **Integrity before parsing**: a manifest is hashed with SHA-256 and compared against the
+- **Backend-first delivery**: the browser only calls `/arapi/opendocs/*`. No component in `src/`
+  may fetch GitHub, `raw.githubusercontent.com` or any third-party origin for documents.
+- **Integrity before parsing**: a document is hashed with SHA-256 and compared against the
   trusted index digest before `JSON.parse` is ever called.
 - Normative manifest contract: `worker/schema/arod.schema.json` (vendored from `opendocs-compiler`).
 - Full architecture, threat model and API contracts: `DOCS.md`.
@@ -52,7 +54,7 @@ CI gate: `npm run check` + `npm test` + `npm run build:worker` + `npm run build:
 | :--- | :--- |
 | `src/` | React shell, hooks, services, utils and the Vue documentation island. |
 | `src/components/vue/` | Vue 3.5 `BlockStream.vue` + React bridge `BlockStreamHost.tsx`. |
-| `worker/src/` | Sync engine, GitHub client, index store, HTTP API. |
+| `worker/src/` | Sync engine, GitHub client, index + document stores, HTTP API. |
 | `worker/schema/` | Vendored `arod.schema.json` + `divisions.json`. |
 | `tests/` | Frontend unit tests (crypto, parser, client, index normalization). |
 | `worker/tests/` | Sync engine, API routes, store, configuration and local-mode tests. |
@@ -67,17 +69,19 @@ CI gate: `npm run check` + `npm test` + `npm run build:worker` + `npm run build:
 
 1. `src/services/opendocsClient.ts` must verify `sha256` with `constantTimeHexEqual` **before**
    calling `parseArodDocument`.
-2. Manifest URLs must pass `isManifestUrl` (`https://raw.githubusercontent.com/...`).
+2. Document requests must match `/arapi/opendocs/docs/<division>/<repo>` (`DOC_ENDPOINT`);
+   absolute or cross-origin endpoints are rejected before `fetch`.
 3. Image sources must pass `isSafeImage`; links must pass `isSafeLink`.
-4. Unknown block types are dropped silently; structurally broken manifests fail closed with an
+4. Unknown block types are dropped silently; structurally broken documents fail closed with an
    `IntegrityError`.
 5. The worker never fetches a repository whose `private` field is not exactly `false`.
 6. The worker never logs the GitHub token (`redactContext`).
 7. `dist/main.arhtml` must not contain inline `<script>` or `<style>` blocks.
-8. `OPENDOCS_SYNC_INTERVAL_MS` must stay `>= 30000`.
-9. Local simulator access requires **both** `OPENDOCS_ALLOW_LOCAL_SOURCE=1` (worker) or
-   `VITE_LOCAL_DOCS=1` (browser), and a loopback origin. Never weaken this to an environment
-   variable alone, and never let a local origin reach a production bundle.
+8. `OPENDOCS_SYNC_INTERVAL_MS` defaults to `60000` and must stay `>= 30000`.
+9. The served document must remain byte-identical to the manifest GitHub returned; never
+   re-serialize it, or the client digest check breaks.
+10. Local simulator access requires `OPENDOCS_ALLOW_LOCAL_SOURCE=1` and a loopback origin.
+    Never weaken this to an environment variable alone.
 
 ---
 

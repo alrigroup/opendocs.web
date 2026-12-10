@@ -10,16 +10,16 @@
 <p align="center"><em>Public documentation portal for every ALRI GROUP open-source project, organized by division and verified in the browser with SHA-256.</em></p>
 
 > **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLR
-> **Tags:** opendocs, portal, arwe, react, vue, documentation
+> **Tags:** opendocs, portal, arwe, react, vue, documentation, backend-first
 
 ---
 
 ## Overview
 
-`opendocs.web` is the public, read-only documentation portal of the ALRI GROUP holding. It
-consumes a consolidated index produced by `opendocs.worker`, downloads each repository's
-`alri-opendocs.arod` manifest directly from GitHub and verifies its SHA-256 digest **before**
-parsing or rendering anything.
+`opendocs.web` is the public, read-only documentation portal of the ALRI GROUP holding. The
+`opendocs.worker` scans public repositories, validates each `alri-opendocs.arod` manifest and
+serves it pre-processed on `/arapi/opendocs/docs/:division/:repo`. The browser talks **only** to
+that same-origin API and re-verifies the SHA-256 digest **before** parsing or rendering anything.
 
 The portal is **English only (`en-US`)** and needs no authentication, cookies or user accounts.
 
@@ -30,7 +30,9 @@ The portal is **English only (`en-US`)** and needs no authentication, cookies or
   contents, sequential Previous/Next navigation and a `Cmd/Ctrl+K` search over verified data.
 - **Zero raw HTML**: every block is rendered by typed React/Vue components. No `innerHTML`,
   `dangerouslySetInnerHTML` or `v-html` exists in the codebase.
-- **Integrity gate**: manifest hash comparison (constant-time, Web Crypto) happens before
+- **Backend-first delivery**: the browser never calls GitHub. One origin (`/arapi/opendocs/*`),
+  so `connect-src 'self'` is sufficient and the portal survives GitHub outages.
+- **Integrity gate**: document hash comparison (constant-time, Web Crypto) happens before
   `JSON.parse`; a mismatch discards the payload and shows a dedicated integrity page.
 - **Sovereign Monochrome** design tokens (dark default, light toggle) aligned with the other
   ALRI `.web` repositories.
@@ -67,8 +69,9 @@ simulator (org listing, refs, raw bytes with ETags) and the real worker pointed 
 archived and manifest-less decoy repositories are served too, so the filtering path is visible.
 Nothing leaves the machine and no token is required.
 
-The simulator is reachable only through two explicit opt-ins (`OPENDOCS_ALLOW_LOCAL_SOURCE=1`
-for the worker, `VITE_LOCAL_DOCS=1` for the browser) and only on `127.0.0.1`.
+Only the worker talks to the simulator: the portal keeps using `/arapi/opendocs/*`, exactly like
+production. The simulator is reachable through a single explicit opt-in
+(`OPENDOCS_ALLOW_LOCAL_SOURCE=1`) and only on `127.0.0.1`.
 
 ## Configuration & Usage
 
@@ -87,7 +90,7 @@ Worker environment (see `.env.template`):
 | :--- | :--- | :--- |
 | `OPENDOCS_GITHUB_TOKEN` | — | Fine-grained PAT, public repositories read-only. |
 | `OPENDOCS_ORG` | `alrigroup` | Organization scanned every cycle. |
-| `OPENDOCS_SYNC_INTERVAL_MS` | `30000` | Polling interval (minimum 30 s). |
+| `OPENDOCS_SYNC_INTERVAL_MS` | `60000` | Polling interval (minimum 30 s). |
 | `OPENDOCS_PORT` | `9680` | Internal API port (bound to `127.0.0.1`). |
 | `OPENDOCS_DATA_DIR` | `data` | Atomic index cache directory. |
 | `OPENDOCS_MAX_REPOS` | `200` | Upper bound of repositories per sync. |

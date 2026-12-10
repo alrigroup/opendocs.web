@@ -7,6 +7,7 @@
 
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DocStore, digest } from '../src/docStore.js';
 import { type BinaryResponse, type GitHubApi, type GitHubRef, type GitHubRepo, type JsonResponse } from '../src/githubApi.js';
 import { CircuitBreaker, SyncEngine, isIndexable } from '../src/sync.js';
 import { ManifestValidator } from '../src/validator.js';
@@ -94,10 +95,11 @@ class FakeApi implements GitHubApi {
   }
 }
 
-function engine(api: GitHubApi, intervalSeconds = 30): SyncEngine {
+function engine(api: GitHubApi, docs: DocStore, intervalSeconds = 60): SyncEngine {
   return new SyncEngine({
     api,
     validator,
+    docs,
     intervalSeconds,
     maxRepos: 100,
     now: () => new Date('2026-12-10T16:00:00.000Z'),
@@ -126,31 +128,42 @@ describe('SyncEngine', () => {
       new Map([['alrigroup/example', { body: manifest(), etag: '"m1"' }]]),
     );
 
-    const result = await engine(api).run();
+    const docs = new DocStore();
+    const result = await engine(api, docs).run();
     const repositories = result.payload.divisions.flatMap((division) => division.repositories);
 
     expect(repositories).toHaveLength(1);
     expect(repositories[0]).toMatchObject({
       name: 'example',
+      title: 'Example',
       division: 'ALRI Development',
       division_id: 'alri-development',
       team: 'Core Infrastructure',
       version: '1.2.0',
       ref: 'a'.repeat(40),
-      arod_raw_url: `https://raw.githubusercontent.com/alrigroup/example/${'a'.repeat(40)}/alri-opendocs.arod`,
+      doc_endpoint: '/arapi/opendocs/docs/alri-development/example',
     });
+    expect(repositories[0]).not.toHaveProperty('arod_raw_url');
     expect(repositories[0].sha256).toMatch(/^[a-f0-9]{64}$/);
+
+    // The full document is cached and byte-identical to the manifest GitHub served.
+    const cached = docs.get('alri-development', 'example');
+    expect(cached).toBeDefined();
+    expect(digest(cached!.json)).toBe(repositories[0].sha256);
+    expect(JSON.parse(cached!.json).metadata.repository).toBe('example');
+
     expect(api.calls.some((call) => call.includes('alrigroup/secret'))).toBe(false);
     expect(api.calls.some((call) => call.includes('alrigroup/old'))).toBe(false);
     expect(result.stats).toMatchObject({ scanned: 4, indexed: 1, skipped: 3 });
   });
 
-  it('reuses cached entries on HTTP 304', async () => {
+  it('reuses the cached entry and document on HTTP 304', async () => {
     const api = new FakeApi(
       [repo()],
       new Map([['alrigroup/example', { body: manifest(), etag: '"m1"' }]]),
     );
-    const sync = engine(api);
+    const docs = new DocStore();
+    const sync = engine(api, docs);
 
     const first = await sync.run();
     const second = await sync.run();
@@ -160,6 +173,9 @@ describe('SyncEngine', () => {
     expect(second.payload.divisions[0].repositories[0].sha256).toBe(
       first.payload.divisions[0].repositories[0].sha256,
     );
+    expect(docs.count()).toBe(1);
+    // One unconditional download, then one conditional request answered with 304.
+    expect(api.calls.filter((call) => call.startsWith('manifest:'))).toHaveLength(2);
   });
 
   it('rejects manifests that fail schema validation', async () => {
@@ -168,7 +184,7 @@ describe('SyncEngine', () => {
       new Map([['alrigroup/example', { body: JSON.stringify({ schema_version: '1.0.0' }), etag: '"m1"' }]]),
     );
 
-    const result = await engine(api).run();
+    const result = await engine(api, new DocStore()).run();
     expect(result.stats.errors).toBe(1);
     expect(result.payload.divisions).toHaveLength(0);
     expect(result.warnings[0]).toContain('invalid manifest');
@@ -182,7 +198,7 @@ describe('SyncEngine', () => {
       ]),
     );
 
-    const result = await engine(api).run();
+    const result = await engine(api, new DocStore()).run();
     expect(result.stats.errors).toBe(1);
     expect(result.warnings[0]).toContain('does not match');
   });
@@ -195,7 +211,7 @@ describe('SyncEngine', () => {
       ]),
     );
 
-    const result = await engine(api).run();
+    const result = await engine(api, new DocStore()).run();
     expect(result.stats.errors).toBe(1);
     expect(result.payload.divisions).toHaveLength(0);
   });
@@ -212,7 +228,7 @@ describe('SyncEngine', () => {
       ]),
     );
 
-    const result = await engine(api).run();
+    const result = await engine(api, new DocStore()).run();
     expect(result.payload.divisions.map((division) => division.name)).toEqual([
       'ALRI Development',
       'ALRI Games',

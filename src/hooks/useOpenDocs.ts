@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { fetchIndex, fetchVerifiedDocument, IntegrityError } from '../services/opendocsClient';
+import { fetchDocument, fetchIndex, IntegrityError } from '../services/opendocsClient';
 import type { DocumentState, IndexPayload, IndexRepository } from '../types/arod';
 
 export interface IndexState {
@@ -62,7 +62,7 @@ export function useOpenDocs(divisionId: string | null, repositoryName: string | 
     const controller = new AbortController();
     setDocument({ status: 'loading' });
 
-    fetchVerifiedDocument(entry, controller.signal)
+    fetchDocument(entry, controller.signal)
       .then(({ document: verified, sha256 }) =>
         setDocument({ status: 'verified', document: verified, sha256 }),
       )

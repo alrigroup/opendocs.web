@@ -7,6 +7,7 @@
 
 import { join } from 'node:path';
 import { loadConfig } from './config.js';
+import { DocStore } from './docStore.js';
 import { GitHubClient } from './githubApi.js';
 import { IndexStore } from './indexStore.js';
 import { log } from './logger.js';
@@ -18,7 +19,9 @@ function main(): void {
   const config = loadConfig();
   const validator = new ManifestValidator(config.schemaDir);
   const store = new IndexStore();
+  const docs = new DocStore();
   const indexPath = join(config.dataDir, 'index.json');
+  const docsDir = join(config.dataDir, 'docs');
 
   const breaker = new CircuitBreaker(5, 30_000);
   let lastSyncAt: string | null = null;
@@ -26,9 +29,17 @@ function main(): void {
   let syncing = false;
 
   if (store.load(indexPath)) {
+    const expected = new Map<string, string>();
+    for (const division of store.getPayload()?.divisions ?? []) {
+      for (const repository of division.repositories) {
+        expected.set(DocStore.key(division.id, repository.name), repository.sha256);
+      }
+    }
+    const restoredDocs = docs.load(docsDir, expected);
     log('INFO', 'index restored from disk', {
       path: indexPath,
       repos: store.getRepositoryCount(),
+      docs: restoredDocs,
       generated_at: store.getPayload()?.generated_at,
     });
   } else {
@@ -45,6 +56,7 @@ function main(): void {
   const engine = new SyncEngine({
     api: client,
     validator,
+    docs,
     intervalSeconds: Math.round(config.intervalMs / 1000),
     maxRepos: config.maxRepos,
   });
@@ -54,11 +66,13 @@ function main(): void {
     status: lastSyncStatus === 'success' ? 'ok' : 'degraded',
     last_sync_at: lastSyncAt,
     last_sync_status: lastSyncStatus,
+    sync_interval_seconds: Math.round(config.intervalMs / 1000),
     circuit_breaker: breaker.state,
     indexed_repos: store.getRepositoryCount(),
+    cached_docs_count: docs.count(),
   });
 
-  const server = createApiServer(store, { health, host: config.host, port: config.port });
+  const server = createApiServer(store, docs, { health, host: config.host, port: config.port });
 
   server.on('error', (error: NodeJS.ErrnoException) => {
     log('ERROR', 'http server error', { code: error.code, message: error.message });
@@ -90,8 +104,16 @@ function main(): void {
     syncing = true;
     try {
       const result = await engine.run();
+      docs.retain(
+        new Set(
+          result.payload.divisions.flatMap((division) =>
+            division.repositories.map((repository) => DocStore.key(division.id, repository.name)),
+          ),
+        ),
+      );
       store.update(result.payload);
       store.persist(indexPath);
+      docs.persist(docsDir);
       lastSyncAt = result.payload.generated_at;
       lastSyncStatus = 'success';
       breaker.recordSuccess();
@@ -99,6 +121,7 @@ function main(): void {
       log('INFO', 'sync complete', {
         ...result.stats,
         divisions: result.payload.divisions.length,
+        cached_docs: docs.count(),
       });
       for (const warning of result.warnings) {
         log('WARN', 'sync warning', { detail: warning });

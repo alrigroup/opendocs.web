@@ -36,7 +36,7 @@ export function DivisionSidebar({
   if (divisions.length === 0) {
     return (
       <p className="px-3 py-6 text-sm text-zinc-500">
-        No repositories are indexed yet. The synchronization worker refreshes every 30 seconds.
+        No repositories are indexed yet. The synchronization worker refreshes every 60 seconds.
       </p>
     );
   }

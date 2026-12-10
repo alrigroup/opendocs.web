@@ -64,6 +64,7 @@ export interface ArodDocument {
 export interface IndexRepository {
   name: string;
   full_name: string;
+  title: string;
   division: string;
   division_id: string;
   team: string;
@@ -71,9 +72,9 @@ export interface IndexRepository {
   license: string;
   status: string;
   description?: string;
-  default_branch: string;
   github_url: string;
-  arod_raw_url: string;
+  /** Same-origin endpoint served by the worker, e.g. `/arapi/opendocs/docs/<division>/<repo>`. */
+  doc_endpoint: string;
   sha256: string;
   ref: string;
   updated_at: string;
@@ -95,6 +96,7 @@ export interface IndexPayload {
 export type IntegrityFailure =
   | 'network'
   | 'http'
+  | 'not_found'
   | 'too_large'
   | 'hash_mismatch'
   | 'invalid_json'

@@ -8,10 +8,10 @@
 import type { ArodDocument, IndexDivision, IndexPayload, IndexRepository, IntegrityFailure } from '../types/arod';
 import { ArodParseError, parseArodDocument } from '../utils/arod';
 import { constantTimeHexEqual, sha256Hex } from '../utils/crypto';
-import { isManifestUrl } from '../utils/sanitize';
 
-export const MAX_MANIFEST_BYTES = 5 * 1024 * 1024;
+export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 const INDEX_ENDPOINT = '/arapi/opendocs/index.json';
+const DOC_ENDPOINT = /^\/arapi\/opendocs\/docs\/[a-z0-9-]{1,64}\/[A-Za-z0-9._-]{1,128}$/;
 const SHA256 = /^[a-f0-9]{64}$/;
 
 export class IntegrityError extends Error {
@@ -54,15 +54,16 @@ export async function fetchIndex(signal?: AbortSignal): Promise<IndexPayload> {
 }
 
 /**
- * Downloads a manifest and verifies its SHA-256 against the trusted index before parsing.
- * Any mismatch discards the payload without parsing it.
+ * Downloads a document from the worker (same origin, no third-party request) and verifies that
+ * its SHA-256 still matches the digest published in the index before parsing. The worker serves
+ * the manifest byte-for-byte as GitHub delivered it, so the hash is comparable.
  */
-export async function fetchVerifiedDocument(
+export async function fetchDocument(
   entry: IndexRepository,
   signal?: AbortSignal,
 ): Promise<{ document: ArodDocument; sha256: string }> {
-  if (!isManifestUrl(entry.arod_raw_url)) {
-    throw new IntegrityError('unsafe_url', 'Manifest URL is not an allowlisted GitHub raw URL.');
+  if (!DOC_ENDPOINT.test(entry.doc_endpoint)) {
+    throw new IntegrityError('unsafe_url', 'Index entry carries an unsafe document endpoint.');
   }
   if (!SHA256.test(entry.sha256)) {
     throw new IntegrityError('invalid_schema', 'Index entry carries an invalid SHA-256 digest.');
@@ -70,7 +71,7 @@ export async function fetchVerifiedDocument(
 
   let response: Response;
   try {
-    response = await fetch(entry.arod_raw_url, {
+    response = await fetch(entry.doc_endpoint, {
       signal,
       cache: 'no-store',
       credentials: 'omit',
@@ -79,21 +80,26 @@ export async function fetchVerifiedDocument(
     });
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw error;
-    throw new IntegrityError('network', 'Unable to download the documentation manifest.');
+    throw new IntegrityError('network', 'Unable to reach the documentation service.');
   }
 
   if (!response.ok) {
-    throw new IntegrityError('http', `Manifest request failed with HTTP ${response.status}.`);
+    throw new IntegrityError(
+      response.status === 404 ? 'not_found' : 'http',
+      response.status === 404
+        ? 'The document is not available in the current index.'
+        : `Document request failed with HTTP ${response.status}.`,
+    );
   }
 
   const declared = response.headers.get('content-length');
-  if (declared && Number.parseInt(declared, 10) > MAX_MANIFEST_BYTES) {
-    throw new IntegrityError('too_large', 'Manifest exceeds the 5 MiB limit.');
+  if (declared && Number.parseInt(declared, 10) > MAX_DOCUMENT_BYTES) {
+    throw new IntegrityError('too_large', 'Document exceeds the 5 MiB limit.');
   }
 
   const buffer = await response.arrayBuffer();
-  if (buffer.byteLength > MAX_MANIFEST_BYTES) {
-    throw new IntegrityError('too_large', 'Manifest exceeds the 5 MiB limit.');
+  if (buffer.byteLength > MAX_DOCUMENT_BYTES) {
+    throw new IntegrityError('too_large', 'Document exceeds the 5 MiB limit.');
   }
 
   const digest = await sha256Hex(buffer);
@@ -108,7 +114,7 @@ export async function fetchVerifiedDocument(
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
   } catch {
-    throw new IntegrityError('invalid_json', 'Manifest is not valid UTF-8.');
+    throw new IntegrityError('invalid_json', 'Document is not valid UTF-8.');
   }
 
   try {
@@ -117,7 +123,7 @@ export async function fetchVerifiedDocument(
     if (error instanceof ArodParseError) {
       throw new IntegrityError(error.kind, error.message);
     }
-    throw new IntegrityError('invalid_schema', 'Manifest failed schema validation.');
+    throw new IntegrityError('invalid_schema', 'Document failed schema validation.');
   }
 }
 
@@ -131,7 +137,7 @@ export function normalizeIndex(value: unknown): IndexPayload {
     if (!isRecord(division)) continue;
     const id = asString(division.id);
     const name = asString(division.name);
-    if (!id || !name || !Array.isArray(division.repositories)) continue;
+    if (!id || !name || !/^[a-z0-9-]{1,64}$/.test(id) || !Array.isArray(division.repositories)) continue;
 
     const repositories: IndexRepository[] = [];
     for (const repository of division.repositories) {
@@ -152,14 +158,15 @@ export function normalizeIndex(value: unknown): IndexPayload {
 function normalizeRepository(value: unknown, divisionId: string, divisionName: string): IndexRepository | null {
   if (!isRecord(value)) return null;
   const sha256 = asString(value.sha256)?.toLowerCase();
-  const rawUrl = asString(value.arod_raw_url);
+  const docEndpoint = asString(value.doc_endpoint);
   const fullName = asString(value.full_name);
   const name = asString(value.name);
 
   if (!sha256 || !SHA256.test(sha256)) return null;
-  if (!rawUrl || !isManifestUrl(rawUrl)) return null;
+  if (!docEndpoint || !DOC_ENDPOINT.test(docEndpoint)) return null;
   if (!fullName || !name) return null;
   if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(fullName)) return null;
+  if (docEndpoint !== `/arapi/opendocs/docs/${divisionId}/${name}`) return null;
 
   const githubUrl = asString(value.github_url);
   if (!githubUrl || !/^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(githubUrl)) return null;
@@ -167,6 +174,7 @@ function normalizeRepository(value: unknown, divisionId: string, divisionName: s
   return {
     name,
     full_name: fullName,
+    title: asString(value.title) ?? name,
     division: asString(value.division) ?? divisionName,
     division_id: asString(value.division_id) ?? divisionId,
     team: asString(value.team) ?? 'Unassigned',
@@ -174,9 +182,8 @@ function normalizeRepository(value: unknown, divisionId: string, divisionName: s
     license: asString(value.license) ?? 'ARGLP',
     status: asString(value.status) ?? 'stable',
     ...(asString(value.description) ? { description: asString(value.description)! } : {}),
-    default_branch: asString(value.default_branch) ?? 'main',
     github_url: githubUrl,
-    arod_raw_url: rawUrl,
+    doc_endpoint: docEndpoint,
     sha256,
     ref: asString(value.ref) ?? 'main',
     updated_at: asString(value.updated_at) ?? new Date(0).toISOString(),

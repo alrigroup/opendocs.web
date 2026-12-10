@@ -1,6 +1,6 @@
 # opendocs.web — Technical Manual
 
-> **Summary:** Public documentation portal for ALRI GROUP open-source projects: a React/Vue single-bundle frontend served by ARWE, backed by a Node.js synchronization worker that indexes public GitHub repositories and their SHA-256-pinned manifests.
+> **Summary:** Public documentation portal for ALRI GROUP open-source projects. A React/Vue single-bundle frontend served by ARWE consumes pre-processed documents from the OpenDocs worker, which is the only component that talks to GitHub.
 
 > **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLR
 
@@ -11,7 +11,7 @@
 | Item | State |
 | :--- | :--- |
 | Sync worker (`worker/`) | Implemented, tested, running against `alrigroup` |
-| Offline local demo (`npm run demo`) | Implemented, verified end-to-end in Chromium |
+| Backend-first delivery (`/arapi/opendocs/docs/*`) | Implemented, tested |
 | Integrity gate + renderer | Implemented, tested |
 | Frontend shell / navigation / search | Implemented (wireframe-quality visuals, Fase 1) |
 | Final Sovereign Monochrome polish | Pending (Fase 3, requires board approval) |
@@ -20,28 +20,33 @@
 
 ---
 
-## 2. Architecture
+## 2. Architecture (Backend-First)
 
 ```text
 GitHub (org: alrigroup, public repos only)
-   │  ETag polling every 30s
+   │  ETag polling every 60s — the only outbound GitHub client in the system
    ▼
 opendocs.worker (Node 20, 127.0.0.1:9680)
+   ├─ filters private / archived / disabled repositories
    ├─ validates alri-opendocs.arod (JSON Schema 2020-12 + division registry)
-   ├─ SHA-256 of raw bytes
-   ├─ pins raw URL to the commit SHA of the default branch
-   └─ atomic cache: data/index.json
-   │  GET /arapi/opendocs/index.json
+   ├─ caches the manifest byte-for-byte, so its SHA-256 stays verifiable
+   ├─ serves GET /arapi/opendocs/index.json         (light catalogue)
+   ├─ serves GET /arapi/opendocs/docs/:division/:repo (pre-processed document)
+   └─ persists data/index.json + data/docs/<division>/<repo>.json atomically
+   │  same-origin HTTP
    ▼
 ARWS (TLS 1.3, reverse proxy) ──► ARWE (memfd zero-copy static bundle)
    │
    ▼
 Browser (React shell + Vue island)
-   ├─ fetch index → allowlist + structure validation
-   ├─ fetch manifest from raw.githubusercontent.com (pinned SHA)
-   ├─ SHA-256 via Web Crypto → constant-time compare
+   ├─ fetch /arapi/opendocs/index.json            → catalogue, sidebar, search
+   ├─ fetch /arapi/opendocs/docs/<division>/<repo> → document
+   ├─ SHA-256 via Web Crypto → constant-time compare with the index digest
    └─ parse → render typed blocks (no HTML)
 ```
+
+The browser never contacts `raw.githubusercontent.com`, `api.github.com` or any third-party
+origin to load a document. `connect-src` can therefore be reduced to `'self'`.
 
 ---
 
@@ -59,34 +64,38 @@ React 19 (shell, routing, state, integrity gate) + Vue 3.5 (document body island
 | Path | Responsibility |
 | :--- | :--- |
 | `src/App.tsx` | Layout, route resolution, keyboard shortcut, sidebar/search state. |
-| `src/hooks/useOpenDocs.ts` | Index fetch, repository resolution, verified manifest fetch. |
+| `src/hooks/useOpenDocs.ts` | Index fetch, repository resolution, document fetch. |
 | `src/hooks/useHashRoute.ts` | Hash routing (`#/docs/<division>/<repo>`) — no server rewrites needed. |
-| `src/services/opendocsClient.ts` | HTTP client, index normalization, integrity gate. |
+| `src/services/opendocsClient.ts` | Index/document client, entry normalization, integrity gate. |
 | `src/utils/crypto.ts` | `sha256Hex` (Web Crypto) and `constantTimeHexEqual`. |
-| `src/utils/sanitize.ts` | URL allowlists, clamping, hash shortening. |
+| `src/utils/sanitize.ts` | URL allowlists for images and links, clamping, hash shortening. |
 | `src/utils/arod.ts` | Browser-side structural parser; unknown blocks are dropped. |
 | `src/components/vue/` | `BlockStream.vue` island + React bridge (`BlockStreamHost.tsx`). |
-| `worker/` | Sync engine, GitHub client, index store, HTTP API. |
+| `worker/` | Sync engine, GitHub client, document cache, HTTP API. |
 
 ### 3.3 State machine
 
 ```text
 idle → loading → verified
-              └→ failed (network | http | too_large | hash_mismatch | invalid_json | invalid_schema | unsafe_url)
+              └→ failed (network | http | not_found | too_large | hash_mismatch |
+                        invalid_json | invalid_schema | unsafe_url)
 ```
 
-`failed` always renders `IntegrityErrorPage`; the manifest is never partially rendered.
+`failed` always renders `IntegrityErrorPage`; the document is never partially rendered.
 
 ### 3.4 Security invariants enforced in code
 
-1. Manifest fetch requires `https://raw.githubusercontent.com/...` (`isManifestUrl`); the only
-   exception is the explicit loopback simulator behind `VITE_LOCAL_DOCS=1`.
-2. SHA-256 must match the index digest (`constantTimeHexEqual`) **before** `JSON.parse`.
+1. Document requests go only to `/arapi/opendocs/docs/<division>/<repo>` (`DOC_ENDPOINT` regex);
+   absolute, cross-origin, query-carrying or traversing endpoints are rejected before `fetch`.
+2. The digest from the index must match the SHA-256 of the served bytes
+   (`constantTimeHexEqual`) **before** `JSON.parse`.
 3. Payload hard cap: 5 MiB (declared and actual size).
 4. Images only from `raw.githubusercontent.com` / `cdn.alrigroup.com`, safe extensions, `<img>` only.
 5. Links only to `github.com`, `raw.githubusercontent.com`, `cdn.alrigroup.com`, HTTPS.
 6. No `innerHTML`, `dangerouslySetInnerHTML`, `v-html`, `eval`, `new Function` anywhere.
 7. Unknown block types are ignored; structural violations abort rendering.
+8. Entries whose `doc_endpoint` does not equal `/arapi/opendocs/docs/<division_id>/<name>` are
+   discarded by `normalizeIndex`.
 
 ### 3.5 Routing and deep links
 
@@ -99,35 +108,38 @@ idle → loading → verified
 
 ### 4.1 Configuration
 
-See `.env.template`. `loadConfig` validates ports, intervals (minimum 30 s), organization slugs and
-token shape before the process starts. `OPENDOCS_LOCAL_GITHUB_URL` (loopback only) plus
-`OPENDOCS_ALLOW_LOCAL_SOURCE=1` switch the client to the demo simulator; without both, the worker
-talks exclusively to the official GitHub origins.
+See `.env.template`. `loadConfig` validates ports, intervals (60 s default, 30 s minimum),
+organization slugs and token shape before the process starts. `OPENDOCS_LOCAL_GITHUB_URL`
+(loopback only) plus `OPENDOCS_ALLOW_LOCAL_SOURCE=1` switch the client to the demo simulator;
+without both, the worker talks exclusively to the official GitHub origins.
 
 ### 4.2 Sync algorithm
 
 1. `GET /orgs/{org}/repos?type=public&per_page=100&page=N` with per-page ETags.
 2. Skip `private !== false`, `archived`, `disabled`, or `visibility !== 'public'`.
 3. `GET https://raw.githubusercontent.com/{full_name}/{default_branch}/alri-opendocs.arod` with
-   per-repository ETag (`If-None-Match`); `304` reuses the cached entry.
+   per-repository ETag (`If-None-Match`); `304` reuses both the index entry and the cached document.
 4. Validate the manifest (JSON Schema + canonical division + repository identity match).
-5. Compute SHA-256 over the exact bytes returned by GitHub.
-6. Resolve the branch head SHA (`/repos/{full}/{branch}/git/ref/heads/{branch}`) and rewrite the
-   served URL to `raw.githubusercontent.com/{full}/{commit_sha}/alri-opendocs.arod`, eliminating
-   CDN staleness between synchronization and browsing.
-7. Persist the consolidated index atomically (`temp + fsync + rename`).
-8. On failure, keep the previous entry for that repository; after 5 consecutive failures the
+5. Compute SHA-256 over the exact bytes returned by GitHub and cache those bytes verbatim.
+6. Resolve the branch head SHA (`/repos/{full}/{branch}/git/ref/heads/{branch}`) to record the
+   commit that produced the document.
+7. Persist the consolidated index (`temp + fsync + rename`) and each document under
+   `data/docs/<division>/<repo>.json`; documents that leave the index are deleted.
+8. On failure, keep the previous entry and cached document; after 5 consecutive failures the
    circuit breaker opens for 30 s.
+
+If the index survives a restart but the document cache does not, the next sync refetches the bytes
+even when GitHub answers `304` — the worker never serves a document it cannot vouch for.
 
 ### 4.3 API contracts
 
-`GET /arapi/opendocs/index.json`
+`GET /arapi/opendocs/index.json` — light catalogue, no raw URLs:
 
 ```json
 {
   "schema_version": "1.0.0",
   "generated_at": "2026-12-10T16:00:00.000Z",
-  "sync_interval_seconds": 30,
+  "sync_interval_seconds": 60,
   "divisions": [
     {
       "id": "alri-development",
@@ -136,15 +148,15 @@ talks exclusively to the official GitHub origins.
         {
           "name": "example-sdk",
           "full_name": "alrigroup/example-sdk",
+          "title": "Example SDK",
           "division": "ALRI Development",
           "division_id": "alri-development",
           "team": "Core Infrastructure",
           "version": "1.2.0",
           "license": "ARGLP",
           "status": "stable",
-          "default_branch": "main",
           "github_url": "https://github.com/alrigroup/example-sdk",
-          "arod_raw_url": "https://raw.githubusercontent.com/alrigroup/example-sdk/<commit>/alri-opendocs.arod",
+          "doc_endpoint": "/arapi/opendocs/docs/alri-development/example-sdk",
           "sha256": "e3b0c442…",
           "ref": "<commit>",
           "updated_at": "2026-12-10T12:00:00.000Z"
@@ -159,6 +171,25 @@ Headers: `Content-Type: application/json; charset=utf-8`, `Cache-Control: public
 strong `ETag` (SHA-256 of the JSON body), `X-Content-Type-Options: nosniff`, `X-ALRI-Trace-ID`.
 `304` is returned for a matching `If-None-Match`.
 
+`GET /arapi/opendocs/docs/:division/:repo` — validated, pre-processed document:
+
+```text
+200  Content-Type: application/json; charset=utf-8
+     ETag: "<sha256>"
+     Cache-Control: public, max-age=30
+     X-Content-Type-Options: nosniff
+     X-ALRI-Trace-ID: <uuid>
+
+     <exact manifest bytes as GitHub served them>
+
+304  If-None-Match matches the document digest (no body)
+404  unknown division, unknown repository, private repository or invalid slug
+```
+
+Slugs are validated before lookup: `:division` must match `^[a-z0-9-]{1,64}$` and `:repo`
+`^[A-Za-z0-9._-]{1,128}$`, with `.`/`..` rejected. Traversal, uppercase divisions, extra path
+segments and percent-encoded separators all answer `404`.
+
 `GET /arapi/opendocs/health` (cache `no-store`):
 
 ```json
@@ -166,12 +197,14 @@ strong `ETag` (SHA-256 of the JSON body), `X-Content-Type-Options: nosniff`, `X-
   "status": "ok",
   "last_sync_at": "2026-12-10T16:00:00.000Z",
   "last_sync_status": "success",
+  "sync_interval_seconds": 60,
   "circuit_breaker": "CLOSED",
-  "indexed_repos": 4
+  "indexed_repos": 4,
+  "cached_docs_count": 4
 }
 ```
 
-Only `GET`/`HEAD` are accepted on those two paths; everything else is `404`/`405`.
+Only `GET`/`HEAD` are accepted; everything else is `404`/`405`.
 
 ---
 
@@ -179,17 +212,19 @@ Only `GET`/`HEAD` are accepted on those two paths; everything else is `404`/`405
 
 | Threat | Control |
 | :--- | :--- |
-| Tampered manifest | SHA-256 from the ALRI-controlled index, verified in-browser before parsing. |
+| Tampered document in transit | SHA-256 from the index, verified in-browser before parsing. |
 | Malicious Markdown | Manifest only carries typed blocks; the renderer never evaluates HTML. |
 | SVG script injection | `.svg` rendered via `<img>` only, never inlined. |
-| Index tampering | URL allowlist + digest format validation in `normalizeIndex`. |
+| Index tampering | `doc_endpoint` shape validation + digest format validation in `normalizeIndex`. |
+| Path traversal (API) | Slug regexes plus `.`/`..` rejection before any store lookup. |
 | Private repository leak | Worker discards anything not explicitly public before content fetch. |
 | Token exfiltration | Token read from env, never logged (`redactContext`), never sent to the browser. |
 | SSRF | Worker only talks to `api.github.com` / `raw.githubusercontent.com`; redirects disabled. |
-| Manifest DoS | 5 MiB cap, chapter/section/block caps in the browser parser. |
+| Document DoS | 5 MiB cap on worker fetch and browser read; parser caps chapters/sections/blocks. |
+| Cache poisoning on disk | Cached documents are only loaded when their digest matches the persisted index. |
 
-Residual risk: the worker trusts GitHub's SHA-256 of the served bytes; pinning to a commit SHA
-removes the CDN race but does not protect against a compromised GitHub account. Protecting against
+Residual risk: the worker trusts GitHub's bytes at sync time. Pinning the recorded `ref` and
+verifying the digest removes CDN races but does not protect against a compromised GitHub account;
 that requires signed manifests (future work).
 
 ---
@@ -203,17 +238,35 @@ that requires signed manifests (future work).
 
 ### 6.2 ARWS
 
-Add these routes **before** the static `/*` route:
+`/arapi/opendocs/*` must route to `127.0.0.1:9680`:
 
 ```ini
 "opendocs.alrigroup.com/arapi/opendocs/*" = 127.0.0.1:9680
 "opendocs.localhost/arapi/opendocs/*"     = 127.0.0.1:9680
 ```
 
-### 6.3 ALRIOS packaging
+Headers required by the app: `ETag`, `Content-Length` and `X-ALRI-Trace-ID` must pass through
+unchanged; do not enable response compression on `/arapi/opendocs/*` (the digest is compared over
+the raw bytes).
+
+### 6.3 Content-Security-Policy
+
+The browser now needs only same-origin connectivity:
+
+```text
+connect-src 'self';
+img-src 'self' data: https://raw.githubusercontent.com https://cdn.alrigroup.com;
+```
+
+ARWE currently injects a permissive policy in `core/arwe_server.c`
+(`'unsafe-inline'`, `'unsafe-eval'`, `connect-src https:`). The gateway profile must override it on
+staging before go-live; this repository cannot change that C header.
+
+### 6.4 ALRIOS packaging
 
 - `opendocs.web.arappmake` (runtime `native`): `node rebuild.mjs` → `$ARWE_BUILD build . --out $STAGING/build`.
 - `opendocs.worker.arappmake` (runtime `node`): `npm run build:worker` + production dependency staging.
+  `data/docs/` is runtime state, created on first sync.
 
 Both manifests must be validated on an ALRIOS staging host before the first release (`armake`
 was not available in this environment).
@@ -223,7 +276,7 @@ was not available in this environment).
 ## 7. Testing
 
 ```bash
-npm test        # 46 tests (frontend, worker, local-simulator guardrails)
+npm test        # 51 tests (frontend, worker, delivery invariants)
 npm run check   # tsc (frontend + worker)
 node rebuild.mjs
 ```
@@ -231,12 +284,15 @@ node rebuild.mjs
 Coverage:
 
 - **Crypto/integrity**: known SHA-256 vector, constant-time comparison, mismatch rejection,
-  unsafe URL rejection, oversized payload rejection, loopback manifest verification.
+  unsafe endpoint rejection, oversized payload rejection.
 - **Parser**: unknown blocks dropped, broken structures fail closed.
 - **Sync engine**: private/archived filtering, 304 reuse, schema failure, identity mismatch,
-  non-canonical division, registry ordering, commit pinning.
-- **API**: 200/304/404/405, headers, health, atomic store persistence, config validation, log redaction.
-- **Local mode**: endpoint normalization, opt-in requirement, non-loopback rejection, ref traversal.
+  non-canonical division, registry ordering, commit pinning, document caching.
+- **Delivery**: index carries `doc_endpoint` and no raw URLs; document route returns 200/304/404/405
+  with the digest as `ETag`; traversal, uppercase divisions and extra segments are rejected.
+- **Store**: atomic index and document persistence, stale-digest eviction, pruning.
+- **Client**: fetches only `/arapi/opendocs/*`, verifies the digest before parsing, maps `404` to
+  `not_found`, and contains no GitHub host in its source.
 
 ---
 
@@ -246,9 +302,9 @@ Coverage:
 
 ```text
 dev/build-corpus.mjs   compile real docs with opendocs-compiler  → dev/corpus/*.arod + corpus.json
-dev/mock-github.mjs    GitHub simulator on 127.0.0.1:9681
-worker                 real worker on 127.0.0.1:9680 (local-simulator mode)
-vite                   portal on 127.0.0.1:5173 (local manifest allowlist enabled)
+dev/mock-github.mjs    GitHub simulator on 127.0.0.1:9681 (worker-only dependency)
+worker                 real worker on 127.0.0.1:9680 with a 60 s interval
+vite                   portal on 127.0.0.1:5173, proxying /arapi/opendocs to the worker
 ```
 
 ### 8.1 Corpus
@@ -259,15 +315,13 @@ current commit, and recorded in `dev/corpus/corpus.json`. Three decoys are added
 simulator: one private, one archived and one public without a manifest — the worker must skip all
 three (`skipped: 3` in the sync log).
 
-Generated artifacts live in `dev/corpus/` and `dev/.state/` and are git-ignored.
-
 ### 8.2 Simulator endpoints
 
 | Endpoint | Purpose |
 | :--- | :--- |
 | `GET /orgs/:org/repos` | Repository list; returns decoys on purpose (filtering is the worker's job). |
-| `GET /repos/:owner/:repo/git/ref/heads/:branch` | Commit SHA used to pin raw URLs. |
-| `GET /raw/:owner/:repo/:ref/alri-opendocs.arod` | Manifest bytes with `ETag` and CORS. |
+| `GET /repos/:owner/:repo/git/ref/heads/:branch` | Commit SHA recorded for provenance. |
+| `GET /raw/:owner/:repo/:ref/alri-opendocs.arod` | Manifest bytes with `ETag`. |
 
 ETag semantics mirror GitHub (`If-None-Match` → `304`), so the worker's caching path is exercised
 rather than bypassed. There is no authentication and no rate limit.
@@ -278,17 +332,16 @@ rather than bypassed. There is no authentication and no rate limit.
 | :--- | :--- |
 | Worker refuses a local origin without `OPENDOCS_ALLOW_LOCAL_SOURCE=1` | `worker/src/config.ts` |
 | Local origin must be `http` on loopback and a bare origin | `worker/src/config.ts` |
-| Client accepts the simulator only with `VITE_LOCAL_DOCS=1` and a loopback origin | `src/utils/sanitize.ts` |
-| Local raw URLs must live under `/raw/` of the configured origin | `src/utils/sanitize.ts` |
-| SHA-256 is still verified before parsing, even locally | `src/services/opendocsClient.ts` |
+| Browser accepts only `/arapi/opendocs/docs/...` endpoints | `src/services/opendocsClient.ts` |
+| SHA-256 is still verified before parsing | `src/services/opendocsClient.ts` |
+| Document cache only loads files matching the persisted index | `worker/src/docStore.ts` |
 
-Production builds never set `VITE_LOCAL_DOCS`, so the widened allowlist tree-shakes away. Verified
-manually: running the demo after truncating one manifest byte renders `Integrity verification failed`
-instead of content.
+Verified manually in headless Chromium: with the simulator stopped, the portal still renders the
+full document, because the browser never needed it.
 
 ### 8.4 What the demo does not cover
 
-- ARWS routing and ALRIOS packaging (needs staging).
+- ARWS routing, CSP enforcement and ALRIOS packaging (need staging).
 - GitHub rate limits, pagination beyond one page and token authentication.
 - HTTP/2, TLS and CDN caching behaviour.
 
@@ -298,11 +351,11 @@ instead of content.
 
 1. **Schema duplication**: `worker/schema/*.json` is a copy of `opendocs-compiler/schema/*.json`.
    A CI check (or a published package) should fail when the two diverge.
-2. **Ref parsing**: `refFromUrl` splits on `/raw/` for the simulator and on the absence of that
-   prefix for GitHub. Multi-segment branch names must be pinned to a commit SHA (the normal path).
-3. **ARWE default CSP** (`core/arwe_server.c`) is permissive (`'unsafe-inline'`,
-   `'unsafe-eval'`). This portal does not need them; the gateway profile must be tightened on
-   staging before go-live.
+2. **ARWE default CSP** (`core/arwe_server.c`) is permissive (`'unsafe-inline'`,
+   `'unsafe-eval'`, `connect-src https:`). The gateway profile must be tightened on staging.
+3. **Image delivery**: images still load from `raw.githubusercontent.com`. A future
+   `GET /arapi/opendocs/assets/:division/:repo/*` cache route would remove the last client-side
+   GitHub dependency and allow `img-src 'self' data:`.
 4. **Visual design**: current UI uses the real tokens but is intentionally structural; Fase 3
    applies the full Sovereign Monochrome polish.
 5. **Observability**: `X-ALRI-Trace-ID` is propagated but not yet exported to any metrics sink.

@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { constantTimeHexEqual, isSha256Hex, sha256Hex } from '../src/utils/crypto';
-import { clampText, isManifestUrl, isSafeImage, isSafeLink, shortHash } from '../src/utils/sanitize';
+import { clampText, isSafeImage, isSafeLink, shortHash } from '../src/utils/sanitize';
 import { parseArodDocument, ArodParseError } from '../src/utils/arod';
 import { normalizeIndex } from '../src/services/opendocsClient';
 
@@ -39,8 +39,37 @@ function minimalDocument(): Record<string, unknown> {
   };
 }
 
-const MANIFEST = 'https://raw.githubusercontent.com/alrigroup/example/deadbeef/alri-opendocs.arod';
 const HASH = 'a'.repeat(64);
+const ENDPOINT = '/arapi/opendocs/docs/alri-development/good';
+
+function repository(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    name: 'good',
+    full_name: 'alrigroup/good',
+    title: 'Good Project',
+    division: 'ALRI Development',
+    division_id: 'alri-development',
+    team: 'Core',
+    version: '1.0.0',
+    license: 'ARGLP',
+    status: 'stable',
+    github_url: 'https://github.com/alrigroup/good',
+    doc_endpoint: ENDPOINT,
+    sha256: HASH,
+    ref: 'a'.repeat(40),
+    updated_at: '2026-12-10T12:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function indexWith(repositories: Array<Record<string, unknown>>): unknown {
+  return {
+    schema_version: '1.0.0',
+    generated_at: '2026-12-10T12:00:00.000Z',
+    sync_interval_seconds: 60,
+    divisions: [{ id: 'alri-development', name: 'ALRI Development', repositories }],
+  };
+}
 
 describe('sha256', () => {
   it('matches the known digest for "abc"', async () => {
@@ -58,18 +87,12 @@ describe('sha256', () => {
 });
 
 describe('url allowlists', () => {
-  it('only accepts https manifest URLs on raw.githubusercontent.com', () => {
-    expect(isManifestUrl(MANIFEST)).toBe(true);
-    expect(isManifestUrl('http://raw.githubusercontent.com/x/y/main/a.arod')).toBe(false);
-    expect(isManifestUrl('https://evil.example.com/x.arod')).toBe(false);
-    expect(isManifestUrl('https://raw.githubusercontent.com.evil.com/x.arod')).toBe(false);
-  });
-
   it('restricts image hosts and extensions', () => {
     expect(isSafeImage('https://cdn.alrigroup.com/logo.png')).toBe(true);
     expect(isSafeImage('https://raw.githubusercontent.com/a/b/main/x.webp')).toBe(true);
     expect(isSafeImage('https://evil.example.com/x.png')).toBe(false);
     expect(isSafeImage('https://cdn.alrigroup.com/logo.exe')).toBe(false);
+    expect(isSafeImage('http://cdn.alrigroup.com/logo.png')).toBe(false);
   });
 
   it('restricts outbound links to trusted hosts', () => {
@@ -108,46 +131,32 @@ describe('manifest parsing', () => {
 });
 
 describe('index normalization', () => {
-  it('drops entries with unsafe or mismatched data', () => {
-    const payload = normalizeIndex({
-      schema_version: '1.0.0',
-      generated_at: '2026-12-10T12:00:00.000Z',
-      sync_interval_seconds: 30,
-      divisions: [
-        {
-          id: 'alri-development',
-          name: 'ALRI Development',
-          repositories: [
-            {
-              name: 'good',
-              full_name: 'alrigroup/good',
-              github_url: 'https://github.com/alrigroup/good',
-              arod_raw_url: MANIFEST,
-              sha256: HASH,
-              default_branch: 'main',
-            },
-            {
-              name: 'http',
-              full_name: 'alrigroup/http',
-              github_url: 'https://github.com/alrigroup/http',
-              arod_raw_url: 'http://raw.githubusercontent.com/alrigroup/http/main/x.arod',
-              sha256: HASH,
-              default_branch: 'main',
-            },
-            {
-              name: 'badhash',
-              full_name: 'alrigroup/badhash',
-              github_url: 'https://github.com/alrigroup/badhash',
-              arod_raw_url: MANIFEST,
-              sha256: 'not-a-hash',
-              default_branch: 'main',
-            },
-          ],
-        },
-      ],
+  it('keeps a valid entry', () => {
+    const payload = normalizeIndex(indexWith([repository()]));
+    expect(payload.divisions[0].repositories[0]).toMatchObject({
+      name: 'good',
+      title: 'Good Project',
+      doc_endpoint: ENDPOINT,
     });
+  });
 
-    expect(payload.divisions).toHaveLength(1);
+  it('drops entries with unsafe endpoints, hashes or mismatched slugs', () => {
+    const payload = normalizeIndex(
+      indexWith([
+        repository(),
+        repository({ name: 'absolute', doc_endpoint: 'https://evil.example.com/x' }),
+        repository({ name: 'mismatch', doc_endpoint: '/arapi/opendocs/docs/alri-development/other' }),
+        repository({ name: 'badhash', sha256: 'not-a-hash' }),
+        repository({ name: 'traversal', doc_endpoint: '/arapi/opendocs/docs/alri-development/..%2F..%2Fetc' }),
+        repository({ name: 'nocrypto', sha256: undefined }),
+        repository({ name: 'badrepo', github_url: 'http://github.com/alrigroup/badrepo' }),
+      ]),
+    );
+
     expect(payload.divisions[0].repositories.map((entry) => entry.name)).toEqual(['good']);
+  });
+
+  it('rejects an index with an unsupported schema version', () => {
+    expect(() => normalizeIndex({ schema_version: '2.0.0', divisions: [] })).toThrow();
   });
 });

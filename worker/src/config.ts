@@ -30,7 +30,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
   const port = parseInteger(env.OPENDOCS_PORT, 9680, 1, 65535, 'OPENDOCS_PORT');
   const intervalMs = parseInteger(
     env.OPENDOCS_SYNC_INTERVAL_MS,
-    30_000,
+    60_000,
     MIN_INTERVAL_MS,
     MAX_INTERVAL_MS,
     'OPENDOCS_SYNC_INTERVAL_MS',

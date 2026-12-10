@@ -18,37 +18,43 @@ const MESSAGES: Record<string, { title: string; detail: string; icon: 'shield' |
   hash_mismatch: {
     title: 'Integrity verification failed',
     detail:
-      'The downloaded manifest does not match the SHA-256 digest published by ALRI GROUP. The document was discarded without being parsed.',
+      'The served document does not match the SHA-256 digest published by ALRI GROUP. The document was discarded without being parsed.',
     icon: 'shield',
   },
   unsafe_url: {
     title: 'Untrusted manifest source',
-    detail: 'The index pointed to a URL outside the allowlisted GitHub raw host. The request was blocked.',
+    detail: 'The index pointed to an endpoint outside the documentation API. The request was blocked.',
     icon: 'shield',
   },
   invalid_schema: {
     title: 'Unsupported manifest',
-    detail: 'The manifest is valid JSON but does not match the OpenDocs schema. Nothing was rendered.',
+    detail: 'The document is valid JSON but does not match the OpenDocs schema. Nothing was rendered.',
     icon: 'warning',
   },
   invalid_json: {
     title: 'Malformed manifest',
-    detail: 'The downloaded file is not valid UTF-8 JSON. Nothing was rendered.',
+    detail: 'The served document is not valid UTF-8 JSON. Nothing was rendered.',
     icon: 'warning',
   },
   too_large: {
     title: 'Manifest too large',
-    detail: 'The manifest exceeds the 5 MiB limit enforced by the portal and by the worker.',
+    detail: 'The document exceeds the 5 MiB limit enforced by the portal and by the worker.',
+    icon: 'warning',
+  },
+  not_found: {
+    title: 'Document not indexed',
+    detail:
+      'The synchronization worker does not serve this document. It may be private, archived or missing a committed manifest.',
     icon: 'warning',
   },
   http: {
-    title: 'Manifest unavailable',
-    detail: 'GitHub returned an unsuccessful response while serving the manifest.',
+    title: 'Document unavailable',
+    detail: 'The documentation service returned an unsuccessful response.',
     icon: 'warning',
   },
   network: {
     title: 'Network error',
-    detail: 'The portal could not reach GitHub. Check your connection and try again.',
+    detail: 'The portal could not reach the documentation service. Check your connection and try again.',
     icon: 'warning',
   },
 };

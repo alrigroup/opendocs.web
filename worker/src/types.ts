@@ -28,6 +28,7 @@ export interface ArodDocument {
 export interface IndexedRepository {
   name: string;
   full_name: string;
+  title: string;
   division: string;
   division_id: string;
   team: string;
@@ -35,12 +36,22 @@ export interface IndexedRepository {
   license: string;
   status: string;
   description?: string;
-  default_branch: string;
   github_url: string;
-  arod_raw_url: string;
+  /** Same-origin endpoint that serves the pre-processed manifest. */
+  doc_endpoint: string;
   sha256: string;
   ref: string;
   updated_at: string;
+}
+
+/** A validated manifest kept exactly as GitHub served it, so its digest is verifiable. */
+export interface CachedDocument {
+  division_id: string;
+  name: string;
+  sha256: string;
+  json: string;
+  size: number;
+  fetched_at: string;
 }
 
 export interface IndexDivision {

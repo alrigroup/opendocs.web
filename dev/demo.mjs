@@ -10,7 +10,7 @@
  *
  *   1. compiles real documentation into `dev/corpus/*.arod` with the real compiler CLI;
  *   2. starts a loopback GitHub simulator on :9681 (org listing, refs, raw bytes with ETags);
- *   3. starts the real worker on :9680 in local-simulator mode;
+ *   3. starts the real worker on :9680 in local-simulator mode (60 s interval);
  *   4. starts the Vite dev server on :5173 with the local manifest allowlist enabled.
  *
  * Nothing leaves the machine: the worker talks to 127.0.0.1 and the browser resolves
@@ -121,7 +121,7 @@ async function main() {
       OPENDOCS_ALLOW_LOCAL_SOURCE: '1',
       OPENDOCS_DATA_DIR: join('dev', '.state'),
       OPENDOCS_PORT: String(WORKER_PORT),
-      OPENDOCS_SYNC_INTERVAL_MS: process.env.OPENDOCS_SYNC_INTERVAL_MS ?? '30000',
+      OPENDOCS_SYNC_INTERVAL_MS: process.env.OPENDOCS_SYNC_INTERVAL_MS ?? '60000',
       OPENDOCS_LOG_LEVEL: process.env.OPENDOCS_LOG_LEVEL ?? 'INFO',
     },
   });
@@ -132,12 +132,7 @@ async function main() {
   );
   const indexed = index.divisions.flatMap((division) => division.repositories);
 
-  start('vite', 'npm', ['run', '--silent', 'dev', '--', '--port', String(VITE_PORT)], {
-    env: {
-      VITE_LOCAL_DOCS: '1',
-      VITE_LOCAL_DOCS_ORIGIN: LOCAL_ORIGIN,
-    },
-  });
+  start('vite', 'npm', ['run', '--silent', 'dev', '--', '--port', String(VITE_PORT)]);
 
   console.log('\n──────────────────────────────────────────────────────────────');
   console.log(' OpenDocs local demo');

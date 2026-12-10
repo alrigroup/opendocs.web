@@ -41,6 +41,7 @@ npm run build:worker   # worker -> worker/dist/
 npm run build:all      # rebuild.mjs: build + dist/main.arhtml + ARWE invariant checks
 npm run dev            # Vite dev server (proxies /arapi/opendocs to :9680)
 npm run demo           # offline stack: corpus + GitHub simulator + worker + Vite
+npm run design:scan    # heuristic audit for landing-page tells (gradients, orbs, hype copy)
 npm run demo:corpus    # recompile dev/corpus from real local documentation
 ```
 
@@ -57,6 +58,7 @@ CI gate: `npm run check` + `npm test` + `npm run build:worker` + `npm run build:
 | `worker/src/` | Sync engine, GitHub client, index + document stores, HTTP API. |
 | `worker/schema/` | Vendored `arod.schema.json` + `divisions.json`. |
 | `tests/` | Frontend unit tests (crypto, parser, client, index normalization). |
+| `scripts/` | Repository tooling; `design-scan.mjs` audits the UI for template-style patterns. |
 | `worker/tests/` | Sync engine, API routes, store, configuration and local-mode tests. |
 | `dev/` | Offline demo: corpus builder, GitHub simulator and orchestrator. |
 | `dist/` | Build output (git-ignored). |

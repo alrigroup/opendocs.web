@@ -21,7 +21,8 @@
     "check": "tsc -b tsconfig.app.json tsconfig.node.json --noEmit && tsc -p worker/tsconfig.json --noEmit",
     "demo": "node dev/demo.mjs",
     "demo:corpus": "node dev/build-corpus.mjs",
-    "demo:mock": "node dev/mock-github.mjs"
+    "demo:mock": "node dev/mock-github.mjs",
+    "design:scan": "node scripts/design-scan.mjs"
   },
   "dependencies": {
     "ajv": "^8.17.1",

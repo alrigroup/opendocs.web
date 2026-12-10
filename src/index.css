@@ -190,14 +190,6 @@
     box-shadow: var(--shadow-soft);
   }
 
-  .grid-backdrop {
-    background-image:
-      linear-gradient(to right, var(--border-subtle) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--border-subtle) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(circle at 50% 0%, black, transparent 75%);
-  }
-
   .doc-prose p {
     color: var(--text-muted);
     line-height: 1.75;
@@ -245,11 +237,6 @@ html.light ::-webkit-scrollbar-thumb {
   100% { opacity: 1; transform: scale(1) rotate(0deg); }
 }
 
-@keyframes float-slow {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -16px, 0); }
-}
-
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -275,10 +262,6 @@ html.light ::-webkit-scrollbar-thumb {
 
 .animate-rise {
   animation: rise-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-float-slow {
-  animation: float-slow 16s ease-in-out infinite;
 }
 
 /* Keyboard focus stays visible without painting a ring on every mouse click. */

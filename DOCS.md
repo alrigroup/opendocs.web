@@ -112,7 +112,7 @@ and the sidebar, table of contents, section navigation and cover link all genera
 
 | Area | Behaviour |
 | :--- | :--- |
-| Home | Full-width library: hero, division groups and project cards. No permanent sidebar. |
+| Home | Editorial masthead (title, one-line description, an index-status panel) followed by a row-based library grouped by division. No permanent sidebar, no decorative hero card. |
 | Document, desktop | A project-scoped rail (`.sticky`, `lg:flex`) with the document outline, scroll-spy, lead, version and links back to the library. The in-page table of contents is hidden from `lg` up because the rail replaces it. |
 | Document, mobile | The hamburger opens a drawer (`top-[4.75rem]`, `inert` while closed) with the full division/repository tree, the current document outline and an "All projects" link. |
 | Header | Translucent semantic surface (`--bg-panel`, 18 px backdrop blur), compacting on scroll, brand lockup on the left, breadcrumb inside a document. |

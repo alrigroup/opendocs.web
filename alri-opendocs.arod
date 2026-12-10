@@ -7,7 +7,7 @@
     "team": "Core Infrastructure",
     "version": "0.1.0",
     "license": "ARGLP",
-    "status": "stable",
+    "status": "beta",
     "updated_at": "2026-12-10T21:58:10.000Z",
     "tags": [
       "opendocs",

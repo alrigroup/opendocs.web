@@ -2,7 +2,7 @@
 
 > **Summary:** Public documentation portal for ALRI GROUP open-source projects. A React/Vue single-bundle frontend served by ARWE consumes pre-processed documents from the OpenDocs worker, which is the only component that talks to GitHub.
 
-> **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLR
+> **Division:** ALRI Development | **Maintainer Team:** Core Infrastructure | **License:** ARGLP
 
 ---
 
@@ -376,9 +376,9 @@ the demo never guesses it. Set `OPENDOCS_DEMO_PUBLIC=a,b` to widen the list.
 Ownership is not invented by the script. A repository that ships its own
 `alri-responsibility.arord` uses it verbatim; the rest get a generated fixture under
 `dev/ownership/<repo>/`, serialized and re-parsed by the real strict grammar. The manifest records
-the basename it hashed, so a fixture is never mistaken for a committed declaration. `.web` projects
-default to ARGLR and the rest to ARGLP. Set `OPENDOCS_DEMO_ROOTS=/path/a:/path/b` to widen or
-replace the scan, and `OPENDOCS_DEMO_LEAD=<handle>` to change the fixture lead.
+the basename it hashed, so a fixture is never mistaken for a committed declaration. Every generated
+fixture defaults to ARGLP. Set `OPENDOCS_DEMO_ROOTS=/path/a:/path/b` to widen or replace the scan,
+and `OPENDOCS_DEMO_LEAD=<handle>` to change the fixture lead.
 
 Three synthetic decoys are added on top: one private, one archived and one public without a
 manifest. Together with the private checkouts and the two public repositories, the expected sync

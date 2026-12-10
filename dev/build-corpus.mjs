@@ -2,7 +2,7 @@
  * Copyright (c) 2026 ALRIGROUP and its affiliates.
  * Engineered and maintained by ALRI Development.
  *
- * Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).
+ * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
 /**
@@ -63,8 +63,8 @@ function readPublicRepositories() {
 
 const PUBLIC_REPOSITORIES = readPublicRepositories();
 
-function licenseFor(name) {
-  return name.endsWith('.web') ? 'ARGLR' : 'ARGLP';
+function licenseFor() {
+  return 'ARGLP';
 }
 
 function run(command, args, options = {}) {
@@ -132,7 +132,7 @@ function resolveOwnership(source) {
       repository: source.name,
       company: 'ALRI Group',
       division: DEFAULT_DIVISION,
-      license: licenseFor(source.name),
+      license: licenseFor(),
       team: DEFAULT_TEAM_SLUG,
       teamName: DEFAULT_TEAM_NAME,
       lead: DEMO_LEAD,

@@ -2,7 +2,7 @@
  * Copyright (c) 2026 ALRIGROUP and its affiliates.
  * Engineered and maintained by ALRI Development.
  *
- * Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).
+ * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
 import type { Theme } from '../../hooks/useTheme';
@@ -15,8 +15,8 @@ interface BrandProps {
 
 export function brandLogo(theme: Theme): string {
   return theme === 'dark'
-    ? 'https://cdn.alrigroup.com/alrigroup_full-h-white.png'
-    : 'https://cdn.alrigroup.com/alrigroup_full-h-black.png';
+    ? 'https://cdn.alrigroup.com/alrigroup_mark-h-white.png'
+    : 'https://cdn.alrigroup.com/alrigroup_mark-h-black.png';
 }
 
 export function devSeal(theme: Theme): string {
@@ -33,16 +33,11 @@ export function Brand({ theme, compact = false }: BrandProps) {
       aria-label="ALRI GROUP OpenDocs — home"
       className="group flex min-w-0 items-center gap-2.5 sm:gap-3"
     >
-      <img
-        src={brandLogo(theme)}
-        alt="ALRI GROUP"
-        className={cn(
-          'w-auto shrink-0 transition-transform duration-500 ease-out group-hover:scale-[1.04]',
-          compact ? 'h-6' : 'h-7 sm:h-9',
-        )}
-        loading="eager"
-        decoding="async"
-      />
+      <span
+        className={cn('brand-mark shrink-0 transition-transform duration-500 ease-out group-hover:scale-[1.03]', compact && 'brand-mark--compact')}
+      >
+        <img src={brandLogo(theme)} alt="ALRI GROUP" loading="eager" decoding="async" />
+      </span>
       <span
         aria-hidden="true"
         className="hidden h-5 w-px shrink-0 bg-line-strong transition-colors group-hover:bg-muted sm:block"

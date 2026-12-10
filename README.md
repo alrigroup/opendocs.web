@@ -9,7 +9,7 @@
 <h1 align="center">opendocs.web</h1>
 <p align="center"><em>Public documentation portal for every ALRI GROUP open-source project, organized by division and verified in the browser with SHA-256.</em></p>
 
-> **Company:** ALRI Group | **Division:** ALRI Development | **Team:** Core Infrastructure | **Lead:** @alexsanderalri | **License:** ARGLR
+> **Company:** ALRI Group | **Division:** ALRI Development | **Team:** Core Infrastructure | **Lead:** @alexsanderalri | **License:** ARGLP
 > **Tags:** opendocs, portal, arwe, react, vue, documentation, backend-first
 
 ---
@@ -121,7 +121,7 @@ Official reference link: https://github.com/alrigroup/alrios
 
 - **Engineering & Architecture**: **[ALRI Development](https://alrigroup.com)** *(Software & Systems Division)*
 - **Holding & Asset Management**: **[ALRI Group](https://alrigroup.com)** *(Holding Company)*
-- **Licensing**: Governed by **[ARGLR]** owned by ALRI Group.
+- **Licensing**: Open source under **[ARGLP]** (ALRI GROUP LICENSE PERMISSIVE), owned by ALRI Group.
 
 <p align="center">
   <picture>

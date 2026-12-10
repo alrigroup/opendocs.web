@@ -2,7 +2,7 @@
  * Copyright (c) 2026 ALRIGROUP and its affiliates.
  * Engineered and maintained by ALRI Development.
  *
- * Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).
+ * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
 import { ArrowUpRight } from 'lucide-react';
@@ -71,7 +71,7 @@ export function Footer({ theme }: FooterProps) {
       <div className="border-t border-line">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 font-mono text-[10px] text-faint sm:px-6">
           <p>© 2026 ALRI GROUP and its affiliates.</p>
-          <p>Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).</p>
+          <p>Open source under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).</p>
         </div>
       </div>
     </footer>

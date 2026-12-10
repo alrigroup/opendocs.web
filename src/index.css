@@ -2,7 +2,7 @@
  * Copyright (c) 2026 ALRIGROUP and its affiliates.
  * Engineered and maintained by ALRI Development.
  *
- * Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).
+ * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
 @import "tailwindcss";
@@ -138,6 +138,43 @@
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.7),
       var(--shadow-soft);
+  }
+
+  /*
+   * The official mark canvas (2052x1530) carries a large transparent margin around
+   * the 1229x268 artwork at +409+601. The wrapper crops that margin so the wordmark
+   * is legible at navbar size without redrawing or distorting the asset.
+   */
+  .brand-mark {
+    --mark-width: calc(var(--spacing) * 27);
+    position: relative;
+    display: block;
+    width: var(--mark-width);
+    aspect-ratio: 1229 / 268;
+    overflow: hidden;
+  }
+
+  .brand-mark > img {
+    position: absolute;
+    left: calc(var(--mark-width) * -409 / 1229);
+    top: calc(var(--mark-width) * -601 / 1229);
+    width: calc(var(--mark-width) * 2052 / 1229);
+    max-width: none;
+    height: auto;
+  }
+
+  .brand-mark--compact {
+    --mark-width: calc(var(--spacing) * 23);
+  }
+
+  @media (min-width: 640px) {
+    .brand-mark {
+      --mark-width: calc(var(--spacing) * 32);
+    }
+
+    .brand-mark--compact {
+      --mark-width: calc(var(--spacing) * 28);
+    }
   }
 
   .card-lift {

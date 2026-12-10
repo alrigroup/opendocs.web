@@ -2,9 +2,9 @@
 
 > **Target Audience**: Autonomous AI Agents (Antigravity, Claude Code, Cursor, Copilot) & Engineers.
 > **Repository**: `alrigroup/opendocs.web`
-> **Visibility**: Public (ARGLR)
+> **Visibility**: Public (ARGLP)
 > **Asset Owner**: ALRI Group | **Engineering**: ALRI Development
-> **License**: ARGLR
+> **License**: ARGLP
 
 ---
 

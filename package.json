@@ -5,7 +5,7 @@
   "type": "module",
   "description": "ALRI GROUP OpenDocs — public documentation portal",
   "author": "ALRI Development <dev@alrigroup.com>",
-  "license": "ARGLR",
+  "license": "ARGLP",
   "engines": {
     "node": ">=20.0.0"
   },

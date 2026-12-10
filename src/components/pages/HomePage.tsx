@@ -2,7 +2,7 @@
  * Copyright (c) 2026 ALRIGROUP and its affiliates.
  * Engineered and maintained by ALRI Development.
  *
- * Governed under the ARGLR (ALRI GROUP LICENSE RESERVED).
+ * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
 import { ArrowUpRight } from 'lucide-react';

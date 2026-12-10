@@ -15,7 +15,7 @@ interface FooterProps {
 
 export function Footer({ theme }: FooterProps) {
   return (
-    <footer className="mt-24 border-t border-line">
+    <footer className="mt-24 border-t border-line print:hidden">
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr]">
         <div className="space-y-4">
           <Brand theme={theme} />

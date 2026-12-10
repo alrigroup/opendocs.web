@@ -31,6 +31,9 @@ The portal is **English only (`en-US`)** and needs no authentication, cookies or
 - **Technical-manual reading experience**: cover page, executive summary, interactive table of
   contents, sequential Previous/Next navigation, a reading-progress line and a `Cmd/Ctrl+K` search
   over verified data.
+- **Client-side export**: Markdown, plain text, the byte-identical `.arod` manifest and a
+  print-ready PDF, generated in the browser from the verified document. No worker route, no
+  upload, and the `.arod` bytes keep matching the published digest.
 - **Zero raw HTML**: every block is rendered by typed React/Vue components. No `innerHTML`,
   `dangerouslySetInnerHTML` or `v-html` exists in the codebase.
 - **Backend-first delivery**: the browser never calls GitHub. One origin (`/arapi/opendocs/*`),

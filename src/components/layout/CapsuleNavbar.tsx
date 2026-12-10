@@ -36,7 +36,7 @@ export function CapsuleNavbar({
   const inDocument = Boolean(divisionName && repositoryTitle);
 
   return (
-    <header className="sticky top-0 z-40 px-3 pt-3 sm:px-6">
+    <header className="sticky top-0 z-40 px-3 pt-3 print:hidden sm:px-6">
       <div
         className={cn(
           'glass-panel mx-auto flex w-full max-w-7xl items-center gap-2 rounded-2xl px-2.5 sm:gap-3 sm:px-5',

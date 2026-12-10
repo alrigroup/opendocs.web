@@ -11,6 +11,7 @@ import { CapsuleNavbar } from './components/layout/CapsuleNavbar';
 import { DivisionSidebar } from './components/layout/DivisionSidebar';
 import { DocumentRail } from './components/layout/DocumentRail';
 import { Footer } from './components/layout/Footer';
+import { ExportModal } from './components/modals/ExportModal';
 import { SearchModal } from './components/modals/SearchModal';
 import { DocumentPage } from './components/reader/DocumentPage';
 import { ReadingProgress } from './components/reader/ReadingProgress';
@@ -24,6 +25,7 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
   const route = useHashRoute();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -56,6 +58,7 @@ export default function App() {
 
   useEffect(() => {
     setSidebarOpen(false);
+    setExportOpen(false);
     if (!anchor) window.scrollTo({ top: 0, behavior: 'auto' });
   }, [divisionId, repositoryName, anchor]);
 
@@ -88,7 +91,7 @@ export default function App() {
         onOpenSearch={() => setSearchOpen(true)}
       />
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 gap-8 px-3 pt-7 sm:px-6">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 gap-8 px-3 pt-7 print:block print:px-0 print:pt-0 sm:px-6">
         {inDocument && model.entry && (
           <DocumentRail entry={model.entry} document={activeDocument} />
         )}
@@ -116,6 +119,7 @@ export default function App() {
                   state={model.document}
                   anchor={anchor}
                   onRetry={model.retryDocument}
+                  onExport={() => setExportOpen(true)}
                 />
               ) : (
                 <section className="mx-auto w-full max-w-2xl animate-page space-y-3 rounded-2xl border border-line bg-surface px-6 py-8">
@@ -145,7 +149,7 @@ export default function App() {
           type="button"
           aria-label="Close navigation"
           onClick={closeSidebar}
-          className="fixed inset-x-0 bottom-0 top-[4.75rem] z-20 animate-fade bg-black/50 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-x-0 bottom-0 top-[4.75rem] z-20 animate-fade bg-black/50 backdrop-blur-[2px] print:hidden lg:hidden"
         />
       )}
 
@@ -155,7 +159,7 @@ export default function App() {
         aria-hidden={!sidebarOpen}
         inert={!sidebarOpen}
         className={cn(
-          'fixed bottom-0 left-0 top-[4.75rem] z-30 flex w-[min(21rem,90vw)] flex-col border-r border-line bg-elevated/95 shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-out lg:hidden',
+          'fixed bottom-0 left-0 top-[4.75rem] z-30 flex w-[min(21rem,90vw)] flex-col border-r border-line bg-elevated/95 shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-out print:hidden lg:hidden',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
@@ -194,6 +198,17 @@ export default function App() {
       </aside>
 
       <Footer theme={theme} />
+
+      {model.entry && activeDocument && model.document.status === 'verified' && model.document.sha256 && (
+        <ExportModal
+          open={exportOpen}
+          entry={model.entry}
+          document={activeDocument}
+          sha256={model.document.sha256}
+          raw={model.document.raw}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
 
       <SearchModal
         open={searchOpen}

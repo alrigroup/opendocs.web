@@ -118,7 +118,30 @@ and the sidebar, table of contents, section navigation and cover link all genera
 | Header | Translucent semantic surface (`--bg-panel`, 18 px backdrop blur), compacting on scroll, brand lockup on the left, breadcrumb inside a document. |
 | Motion | Route-level fade-up, staggered cards, card lift, arrow/icon transitions, theme icon pop, drawer slide and a scroll-linked reading-progress line. Every animation is disabled by the existing `prefers-reduced-motion` rule. |
 
-### 3.7 Ownership and credits
+### 3.7 Exports
+
+The reader offers four exports from the cover (`Export`) and from the modal in
+`src/components/modals/ExportModal.tsx`. Everything happens in the browser: the worker has no
+export route, no conversion job and no download telemetry.
+
+| Format | Implementation | Guarantee |
+| :--- | :--- | :--- |
+| `.md` | `convertDocument('markdown', …)` in `src/export/documentExport.ts` | YAML front matter, every block type, fence length chosen from the code content |
+| `.txt` | `convertDocument('plaintext', …)` | Uppercase headings, underline rules, 96-column wrapping, ASCII tables |
+| `.arod` | `createExportFile('arod', …, { raw })` | **Exact bytes** returned by the worker. `fetchDocument` keeps the verified `Uint8Array`, so downloading never re-serializes JSON and the SHA-256 still matches the index |
+| `.pdf` | `printDocument()` + the `@media print` block in `src/index.css` | The browser print engine paginates an A4 manual; the layout, header, rail, drawer, footer, TOC and copy buttons are `print:hidden` |
+
+`convertDocument` slices the work: it yields to the event loop after 8 ms or every 32 blocks,
+reports real progress and honours an `AbortSignal` (the modal's Cancel button). A minimum 500 ms
+display keeps the progress line readable; the bar also carries a CSS shimmer so it never looks
+frozen. `exportFilename` produces `<repo>-v<version>-<digest8>.<ext>` with only filesystem-safe
+characters.
+
+Printing from either theme repaints through the semantic tokens under `@media print`, so the
+PDF is always black on white. `DocumentPage` adds a print-only header with repository, version,
+license, status, digest and source URL, and hides the interactive Previous/Next navigation.
+
+### 3.8 Ownership and credits
 
 Each document closes with a `CreditsPanel` (`src/components/reader/CreditsPanel.tsx`), linked from
 the cover ("Ownership and credits") and from the table of contents, that renders only data already
@@ -332,7 +355,7 @@ was not available in this environment).
 ## 7. Testing
 
 ```bash
-npm test        # 59 tests (frontend, worker, delivery invariants)
+npm test        # 72 tests (frontend, worker, exports, delivery invariants)
 npm run check   # tsc (frontend + worker)
 node rebuild.mjs
 ```

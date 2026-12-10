@@ -9,6 +9,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useEffect } from 'react';
 import { repositoryHref } from '../../hooks/useHashRoute';
 import type { ArodDocument, DocumentState, IndexRepository } from '../../types/arod';
+import { stripHeadingNumber } from '../../utils/arod';
 import { BlockStreamHost } from '../vue/BlockStreamHost';
 import { CreditsPanel } from './CreditsPanel';
 import { DocumentCover } from './DocumentCover';
@@ -22,6 +23,7 @@ interface DocumentPageProps {
   /** Route anchor such as `chapter-overview`, `section-setup` or `credits`. */
   anchor?: string;
   onRetry: () => void;
+  onExport: () => void;
 }
 
 interface FlatSection {
@@ -40,7 +42,7 @@ function flattenSections(document: ArodDocument): FlatSection[] {
   );
 }
 
-export function DocumentPage({ entry, state, anchor, onRetry }: DocumentPageProps) {
+export function DocumentPage({ entry, state, anchor, onRetry, onExport }: DocumentPageProps) {
   useEffect(() => {
     if (!anchor || state.status !== 'verified') return;
     const target = window.document.getElementById(anchor);
@@ -67,7 +69,19 @@ export function DocumentPage({ entry, state, anchor, onRetry }: DocumentPageProp
 
   return (
     <article className="mx-auto w-full max-w-4xl space-y-10">
-      <DocumentCover entry={entry} document={document} />
+      <div className="hidden border-b border-line pb-4 print:block">
+        <p className="font-mono text-[9px] uppercase tracking-[0.2em]">
+          ALRI GROUP · OpenDocs
+        </p>
+        <p className="mt-1 text-[11px]">
+          {entry.full_name} · v{document.metadata.version} · {document.metadata.license} ·{' '}
+          {document.metadata.status}
+        </p>
+        <p className="mt-0.5 break-all font-mono text-[9px]">sha256:{state.sha256}</p>
+        <p className="break-all text-[9px]">{entry.github_url}</p>
+      </div>
+
+      <DocumentCover entry={entry} document={document} onExport={onExport} />
       <ExecutiveSummary document={document} />
       <TableOfContents divisionId={entry.division_id} repositoryName={entry.name} document={document} />
 
@@ -102,7 +116,7 @@ export function DocumentPage({ entry, state, anchor, onRetry }: DocumentPageProp
                   <span className="mr-2 font-mono text-[11px] text-faint">
                     {chapter.order}.{section.order}
                   </span>
-                  {section.title}
+                  {stripHeadingNumber(section.title)}
                 </h3>
 
                 <BlockStreamHost blocks={section.blocks} />
@@ -110,7 +124,7 @@ export function DocumentPage({ entry, state, anchor, onRetry }: DocumentPageProp
                 {(previous || next) && (
                   <nav
                     aria-label={`Section navigation for ${section.title}`}
-                    className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm print:hidden"
                   >
                     {previous ? (
                       <a

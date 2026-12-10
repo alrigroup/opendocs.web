@@ -61,7 +61,7 @@ export async function fetchIndex(signal?: AbortSignal): Promise<IndexPayload> {
 export async function fetchDocument(
   entry: IndexRepository,
   signal?: AbortSignal,
-): Promise<{ document: ArodDocument; sha256: string }> {
+): Promise<{ document: ArodDocument; sha256: string; raw: Uint8Array }> {
   if (!DOC_ENDPOINT.test(entry.doc_endpoint)) {
     throw new IntegrityError('unsafe_url', 'Index entry carries an unsafe document endpoint.');
   }
@@ -118,7 +118,7 @@ export async function fetchDocument(
   }
 
   try {
-    return { document: parseArodDocument(text), sha256: digest };
+    return { document: parseArodDocument(text), sha256: digest, raw: new Uint8Array(buffer) };
   } catch (error) {
     if (error instanceof ArodParseError) {
       throw new IntegrityError(error.kind, error.message);

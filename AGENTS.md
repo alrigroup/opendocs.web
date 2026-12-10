@@ -91,6 +91,9 @@ CI gate: `npm run check` + `npm test` + `npm run build:worker` + `npm run build:
     without a bound ownership record is not indexed while `OPENDOCS_REQUIRE_OWNERSHIP=1`.
 13. Credits may only render values from the digest-verified manifest or the worker index. Never
     fetch GitHub from the browser: contributors stay an outbound link.
+14. Exports are generated in the browser. `fetchDocument` must keep the verified `Uint8Array` so
+    the `.arod` download stays byte-identical; never rebuild it with `JSON.stringify`. No export
+    may call a worker route, and no conversion may be moved server-side.
 
 ---
 

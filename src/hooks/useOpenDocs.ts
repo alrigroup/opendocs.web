@@ -63,8 +63,8 @@ export function useOpenDocs(divisionId: string | null, repositoryName: string | 
     setDocument({ status: 'loading' });
 
     fetchDocument(entry, controller.signal)
-      .then(({ document: verified, sha256 }) =>
-        setDocument({ status: 'verified', document: verified, sha256 }),
+      .then(({ document: verified, sha256, raw }) =>
+        setDocument({ status: 'verified', document: verified, sha256, raw }),
       )
       .catch((error: unknown) => {
         if ((error as Error).name === 'AbortError') return;

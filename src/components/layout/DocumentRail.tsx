@@ -57,7 +57,7 @@ export function DocumentRail({ entry, document }: DocumentRailProps) {
   }, [document]);
 
   return (
-    <aside className="sticky top-24 hidden max-h-[calc(100vh-7rem)] w-[268px] shrink-0 flex-col gap-5 overflow-y-auto pb-10 pr-1 lg:flex">
+    <aside className="sticky top-24 hidden max-h-[calc(100vh-7rem)] w-[268px] shrink-0 flex-col gap-5 overflow-y-auto pb-10 pr-1 print:hidden lg:flex">
       <a
         href="#/"
         className="group inline-flex shrink-0 items-center gap-2 px-2 font-mono text-[10px] uppercase tracking-[0.18em] text-faint transition-colors hover:text-strong"

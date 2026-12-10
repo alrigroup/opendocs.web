@@ -6,6 +6,7 @@
  */
 
 import { repositoryHref } from '../../hooks/useHashRoute';
+import { stripHeadingNumber } from '../../utils/arod';
 import type { ArodDocument } from '../../types/arod';
 
 interface TableOfContentsProps {
@@ -18,7 +19,7 @@ export function TableOfContents({ divisionId, repositoryName, document }: TableO
   const href = (anchor: string): string => repositoryHref(divisionId, repositoryName, anchor);
 
   return (
-    <section aria-labelledby="toc" className="rounded-2xl border border-line bg-surface px-4 py-3.5 lg:hidden">
+    <section aria-labelledby="toc" className="rounded-2xl border border-line bg-surface px-4 py-3.5 print:hidden lg:hidden">
       <h2 id="toc" className="mb-3 font-mono text-[11px] uppercase tracking-[0.22em] text-faint">
         Table of Contents
       </h2>
@@ -38,7 +39,7 @@ export function TableOfContents({ divisionId, repositoryName, document }: TableO
                     href={href(`section-${section.id}`)}
                     className="block text-[13px] text-faint transition-colors hover:text-body"
                   >
-                    {chapter.order}.{section.order} {section.title}
+                    {chapter.order}.{section.order} {stripHeadingNumber(section.title)}
                   </a>
                 </li>
               ))}

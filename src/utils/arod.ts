@@ -250,6 +250,15 @@ function stringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
+/**
+ * Section titles in the corpus sometimes bake their own number ("1. Scope", "2.1 Scope").
+ * Removing it keeps the reader and the exports on a single computed hierarchy.
+ */
+export function stripHeadingNumber(title: string): string {
+  const stripped = title.replace(/^\d+(?:\.\d+)*[.)]?\s+/, '').trim();
+  return stripped || title;
+}
+
 function isCalloutVariant(value: unknown): value is 'note' | 'tip' | 'warning' | 'caution' {
   return value === 'note' || value === 'tip' || value === 'warning' || value === 'caution';
 }

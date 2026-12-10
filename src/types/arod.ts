@@ -123,6 +123,8 @@ export interface DocumentState {
   status: 'idle' | 'loading' | 'verified' | 'failed';
   document?: ArodDocument;
   sha256?: string;
+  /** Exact bytes the digest was checked against, kept for byte-identical `.arod` export. */
+  raw?: Uint8Array;
   failure?: IntegrityFailure;
   detail?: string;
 }

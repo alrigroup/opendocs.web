@@ -79,11 +79,24 @@ describe('fetchDocument', () => {
 
     expect(result.sha256).toBe(digest);
     expect(result.document.metadata.repository).toBe('example');
+    expect(new TextDecoder().decode(result.raw)).toBe(DOCUMENT_BODY);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url] = fetchMock.mock.calls[0] as [string];
     expect(url).toBe(ENDPOINT);
     expect(url).not.toContain('raw.githubusercontent.com');
     expect(url).not.toContain('github.com');
+  });
+
+  it('keeps the verified bytes untouched, including a BOM, for the ARoD export', async () => {
+    const body = `\uFEFF${DOCUMENT_BODY}`;
+    const digest = await sha256Hex(new TextEncoder().encode(body));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 200 })));
+
+    const result = await fetchDocument(entry(digest));
+
+    expect(result.document.metadata.repository).toBe('example');
+    expect(Array.from(result.raw.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder('utf-8', { ignoreBOM: true }).decode(result.raw)).toBe(body);
   });
 
   it('rejects a hash mismatch without parsing the payload', async () => {

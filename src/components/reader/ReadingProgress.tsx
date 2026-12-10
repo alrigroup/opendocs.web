@@ -36,7 +36,7 @@ export function ReadingProgress() {
   }, []);
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px]">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] print:hidden">
       <div
         className="h-full bg-strong shadow-[0_0_12px_rgba(127,127,127,0.5)] transition-[width] duration-150 ease-out"
         style={{ width: `${progress * 100}%` }}

@@ -97,7 +97,7 @@ function lineRange(block: Extract<Block, { type: 'source_ref' }>): string {
           </span>
           <button
             type="button"
-            class="rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted transition-colors hover:text-strong"
+            class="rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted transition-colors hover:text-strong print:hidden"
             @click="copyCode(block.code, index)"
           >
             {{ copied === index ? 'copied' : 'copy' }}

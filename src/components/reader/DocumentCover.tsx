@@ -5,7 +5,7 @@
  * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
-import { ArrowDown, ExternalLink, UserRound } from 'lucide-react';
+import { ArrowDown, Download, ExternalLink, UserRound } from 'lucide-react';
 import { repositoryHref } from '../../hooks/useHashRoute';
 import type { ArodDocument, IndexRepository } from '../../types/arod';
 import { formatInstant } from '../../utils/time';
@@ -13,9 +13,10 @@ import { formatInstant } from '../../utils/time';
 interface DocumentCoverProps {
   entry: IndexRepository;
   document: ArodDocument;
+  onExport: () => void;
 }
 
-export function DocumentCover({ entry, document }: DocumentCoverProps) {
+export function DocumentCover({ entry, document, onExport }: DocumentCoverProps) {
   const { metadata } = document;
   const lead = metadata.lead ?? entry.lead;
   const docsUpdated = formatInstant(document.source?.docs_updated_at ?? metadata.updated_at);
@@ -96,6 +97,13 @@ export function DocumentCover({ entry, document }: DocumentCoverProps) {
         >
           Ownership and credits <ArrowDown size={11} />
         </a>
+        <button
+          type="button"
+          onClick={onExport}
+          className="inline-flex items-center gap-1 text-muted transition-colors hover:text-strong print:hidden"
+        >
+          Export <Download size={11} />
+        </button>
       </div>
     </header>
   );

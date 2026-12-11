@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "ALRI GROUP OpenDocs \u2014 public documentation portal",
+  "description": "ALRI GROUP OpenDocs — public documentation portal",
   "author": "ALRI Development <dev@alrigroup.com>",
   "license": "ARGLP",
   "engines": {
@@ -23,7 +23,8 @@
     "demo:live": "node dev/demo-live.mjs",
     "demo:corpus": "node dev/build-corpus.mjs",
     "demo:mock": "node dev/mock-github.mjs",
-    "design:scan": "node scripts/design-scan.mjs"
+    "design:scan": "node scripts/design-scan.mjs",
+    "build:worker:bundle": "esbuild worker/alrios-entry.mjs --bundle --platform=node --format=esm --target=node20 --outfile=worker/alrios-bundle.mjs"
   },
   "dependencies": {
     "ajv": "^8.17.1",
@@ -41,6 +42,7 @@
     "@types/react-dom": "^19.0.3",
     "@vitejs/plugin-react": "^4.3.4",
     "@vitejs/plugin-vue": "^5.2.1",
+    "esbuild": "^0.25.12",
     "tailwindcss": "^4.0.6",
     "typescript": "~5.7.2",
     "vite": "^6.1.0",

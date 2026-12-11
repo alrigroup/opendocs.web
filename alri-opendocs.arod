@@ -8,7 +8,7 @@
     "version": "0.1.0",
     "license": "ARGLP",
     "status": "beta",
-    "updated_at": "2026-12-10T22:59:34.000Z",
+    "updated_at": "2026-12-11T02:59:00.000Z",
     "tags": [
       "opendocs",
       "portal",
@@ -71,7 +71,7 @@
                 ],
                 [
                   "ARWS routing + ALRIOS packaging",
-                  "Declared in config.arwe / *.arappmake; not yet applied on staging"
+                  "Deployed: web unit under ALRIOS, worker and route registrar as supervised services"
                 ],
                 [
                   "Worker schema duplication",
@@ -611,12 +611,28 @@
             },
             {
               "type": "paragraph",
-              "text": "/arapi/opendocs/* must route to 127.0.0.1:9680:"
+              "text": "/arapi/opendocs/* must route to 127.0.0.1:9680. Nested prefixes cannot be declared in storage/arws/arws.cfg: the configuration loader strips the leading / from every key before validating it, so only the single-segment wildcards (host/*) ever reach the router. This affects every nested rule in that file, not just this application."
+            },
+            {
+              "type": "paragraph",
+              "text": "The supported path is dynamic registration over the gateway IPC, which is how ARWE units publish their own asset routes. worker/arws-registrar.mjs keeps a control connection to the gateway and registers /arapi/opendocs/* for both hosts:"
             },
             {
               "type": "code",
-              "language": "ini",
-              "code": "\"opendocs.alrigroup.com/arapi/opendocs/*\" = 127.0.0.1:9680\n\"opendocs.localhost/arapi/opendocs/*\"     = 127.0.0.1:9680"
+              "language": "text",
+              "code": "opendocs-worker /arapi/opendocs/* * <host> <mode> proxy=http://127.0.0.1:9680 type=proxy"
+            },
+            {
+              "type": "paragraph",
+              "text": "Two details matter:"
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                "the method field must be *; a comma list such as GET,HEAD never compares equal to the request method, so the route would be accepted and then silently ignored;",
+                "the gateway binds the registration to the control connection and removes the routes when it closes, so the registrar must stay connected and re-register after a gateway restart. It reconnects every five seconds and logs every acknowledgement."
+              ]
             },
             {
               "type": "paragraph",
@@ -649,13 +665,35 @@
               "type": "list",
               "ordered": false,
               "items": [
-                "opendocs.web.arappmake (runtime native): node rebuild.mjs → $ARWE_BUILD build . --out $STAGING/build.",
-                "opendocs.worker.arappmake (runtime node): npm run build:worker + production dependency staging. data/docs/ is runtime state, created on first sync."
+                "opendocs.web.arappmake (runtime native): node rebuild.mjs → $ARWE_BUILD build . --out $STAGING/build. The package also carries its *.arappmake manifest; without it the supervisor extracts the bundle but never registers the application.",
+                "opendocs.worker.arappmake (runtime node): lists every compiled module — worker/dist/docStore.js included — plus the production node_modules subset and the vendored schema."
               ]
             },
             {
               "type": "paragraph",
-              "text": "Both manifests must be validated on an ALRIOS staging host before the first release (armake was not available in this environment)."
+              "text": "The web unit is installed as an ALRIOS application and starts with the supervisor. The worker runs as a supervised Node service instead: its configuration comes from an environment file readable only by the service user, holding OPENDOCS_GITHUB_TOKEN and OPENDOCS_DATA_DIR (runtime state must live under the writable data directory, never inside the read-only package), and worker/arws-registrar.mjs runs beside it as a companion service."
+            },
+            {
+              "type": "paragraph",
+              "text": "A package is not deployable until it carries a manifest: the supervisor ignores an archive that does not declare name, runtime and entry."
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "text": "6.5 Production checklist"
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                "npm run check, npm test and node rebuild.mjs green; bundle holds no inline script or style.",
+                "ARWE container built with the ALRIOS builder on the target host (same glibc/libssl ABI) and packed with the sixteen static sections (fonts, social card, icons, license).",
+                "Web unit registered, started and verified through the gateway (HTML, CSS, JS, WOFF2, PNG).",
+                "Worker healthy on 127.0.0.1:9680, token configured, thirteen repositories indexed, no errors.",
+                "/arapi/opendocs/index.json and document endpoints served through the gateway.",
+                "Public DNS record for the portal host.",
+                "Gateway CSP header tightened (the meta policy already wins in the browser)."
+              ]
             },
             {
               "type": "divider"
@@ -827,7 +865,7 @@
               "type": "list",
               "ordered": false,
               "items": [
-                "ARWS routing, CSP enforcement and ALRIOS packaging (need staging).",
+                "Gateway behaviour: ARWS routing, TLS, CDN caching and the header CSP (verified in production, outside the demo's loopback scope).",
                 "GitHub rate limits, pagination beyond one page and token authentication.",
                 "HTTP/2, TLS and CDN caching behaviour."
               ]
@@ -847,7 +885,7 @@
               "ordered": true,
               "items": [
                 "Schema duplication: worker/schema/*.json is a copy of opendocs-compiler/schema/*.json. A CI check (or a published package) should fail when the two diverge.",
-                "ARWE header CSP (core/arwe_server.c) is still permissive ('unsafe-inline', 'unsafe-eval', connect-src https:). The build-time meta policy is stricter and is enforced alongside it, but the gateway header itself should be tightened on staging so the guarantee does not depend on the HTML tag.",
+                "ARWE header CSP (core/arwe_server.c) is still permissive ('unsafe-inline', 'unsafe-eval', connect-src https:). The build-time meta policy is stricter and is enforced alongside it, but the gateway header itself should be tightened so the guarantee does not depend on the HTML tag.",
                 "Image delivery: images still load from raw.githubusercontent.com. A future GET /arapi/opendocs/assets/:division/:repo/* cache route would remove the last client-side GitHub dependency and allow img-src 'self' data:.",
                 "Visual design: current UI uses the real tokens but is intentionally structural; Fase 3 applies the full Sovereign Monochrome polish.",
                 "Observability: X-ALRI-Trace-ID is propagated but not yet exported to any metrics sink.",
@@ -862,8 +900,8 @@
     }
   ],
   "source": {
-    "docs_ref": "e1c69eeb6276478fa5985c7dea7077c97a2c0a6a",
-    "docs_updated_at": "2026-12-10T22:59:34.000Z",
+    "docs_ref": "3a9cad4cbd88e613be18e45b7cf334d50fd79d85",
+    "docs_updated_at": "2026-12-11T02:59:00.000Z",
     "ownership": {
       "path": "alri-responsibility.arord",
       "sha256": "e704511544bf6c56cbc4bb136cb2572a08ac8a67fe6c03bf001ebeb48be430d7"

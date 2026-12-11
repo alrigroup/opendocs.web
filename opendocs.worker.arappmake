@@ -35,6 +35,7 @@ ALRIGROUP@APPMAKE
   "files": [
     "worker/dist/index.js",
     "worker/dist/config.js",
+    "worker/dist/docStore.js",
     "worker/dist/githubApi.js",
     "worker/dist/indexStore.js",
     "worker/dist/logger.js",

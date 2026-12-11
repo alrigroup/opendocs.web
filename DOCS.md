@@ -15,7 +15,7 @@
 | Integrity gate + renderer | Implemented, tested |
 | Frontend shell / navigation / search | Implemented (wireframe-quality visuals, Fase 1) |
 | Final Sovereign Monochrome polish | Pending (Fase 3, requires board approval) |
-| ARWS routing + ALRIOS packaging | Declared in `config.arwe` / `*.arappmake`; not yet applied on staging |
+| ARWS routing + ALRIOS packaging | Deployed: web unit under ALRIOS, worker and route registrar as supervised services |
 | Worker schema duplication | Vendored from `opendocs-compiler`; keep in sync |
 
 ---
@@ -354,12 +354,26 @@ fallback route.
 
 ### 6.2 ARWS
 
-`/arapi/opendocs/*` must route to `127.0.0.1:9680`:
+`/arapi/opendocs/*` must route to `127.0.0.1:9680`. Nested prefixes **cannot** be declared in
+`storage/arws/arws.cfg`: the configuration loader strips the leading `/` from every key before
+validating it, so only the single-segment wildcards (`host/*`) ever reach the router. This affects
+every nested rule in that file, not just this application.
 
-```ini
-"opendocs.alrigroup.com/arapi/opendocs/*" = 127.0.0.1:9680
-"opendocs.localhost/arapi/opendocs/*"     = 127.0.0.1:9680
+The supported path is dynamic registration over the gateway IPC, which is how ARWE units publish
+their own asset routes. `worker/arws-registrar.mjs` keeps a control connection to the gateway and
+registers `/arapi/opendocs/*` for both hosts:
+
+```text
+opendocs-worker /arapi/opendocs/* * <host> <mode> proxy=http://127.0.0.1:9680 type=proxy
 ```
+
+Two details matter:
+
+- the method field must be `*`; a comma list such as `GET,HEAD` never compares equal to the
+  request method, so the route would be accepted and then silently ignored;
+- the gateway binds the registration to the control connection and removes the routes when it
+  closes, so the registrar must stay connected and re-register after a gateway restart. It
+  reconnects every five seconds and logs every acknowledgement.
 
 Headers required by the app: `ETag`, `Content-Length` and `X-ALRI-Trace-ID` must pass through
 unchanged; do not enable response compression on `/arapi/opendocs/*` (the digest is compared over
@@ -392,11 +406,30 @@ meta policy wins in the browser. The gateway header must still be tightened befo
 ### 6.4 ALRIOS packaging
 
 - `opendocs.web.arappmake` (runtime `native`): `node rebuild.mjs` → `$ARWE_BUILD build . --out $STAGING/build`.
-- `opendocs.worker.arappmake` (runtime `node`): `npm run build:worker` + production dependency staging.
-  `data/docs/` is runtime state, created on first sync.
+  The package also carries its `*.arappmake` manifest; without it the supervisor extracts the
+  bundle but never registers the application.
+- `opendocs.worker.arappmake` (runtime `node`): lists every compiled module — `worker/dist/docStore.js`
+  included — plus the production `node_modules` subset and the vendored schema.
 
-Both manifests must be validated on an ALRIOS staging host before the first release (`armake`
-was not available in this environment).
+The web unit is installed as an ALRIOS application and starts with the supervisor. The worker runs
+as a supervised Node service instead: its configuration comes from an environment file readable
+only by the service user, holding `OPENDOCS_GITHUB_TOKEN` and `OPENDOCS_DATA_DIR` (runtime state
+must live under the writable data directory, never inside the read-only package), and
+`worker/arws-registrar.mjs` runs beside it as a companion service.
+
+A package is not deployable until it carries a manifest: the supervisor ignores an archive that
+does not declare `name`, `runtime` and `entry`.
+
+### 6.5 Production checklist
+
+- [x] `npm run check`, `npm test` and `node rebuild.mjs` green; bundle holds no inline script or style.
+- [x] ARWE container built with the ALRIOS builder on the target host (same glibc/libssl ABI) and
+      packed with the sixteen static sections (fonts, social card, icons, license).
+- [x] Web unit registered, started and verified through the gateway (HTML, CSS, JS, WOFF2, PNG).
+- [x] Worker healthy on `127.0.0.1:9680`, token configured, thirteen repositories indexed, no errors.
+- [x] `/arapi/opendocs/index.json` and document endpoints served through the gateway.
+- [ ] Public DNS record for the portal host.
+- [ ] Gateway CSP header tightened (the meta policy already wins in the browser).
 
 ---
 
@@ -501,7 +534,8 @@ stopped the portal still renders the opened document because the browser never n
 
 ### 8.4 What the demo does not cover
 
-- ARWS routing, CSP enforcement and ALRIOS packaging (need staging).
+- Gateway behaviour: ARWS routing, TLS, CDN caching and the header CSP (verified in production,
+  outside the demo's loopback scope).
 - GitHub rate limits, pagination beyond one page and token authentication.
 - HTTP/2, TLS and CDN caching behaviour.
 
@@ -513,8 +547,8 @@ stopped the portal still renders the opened document because the browser never n
    A CI check (or a published package) should fail when the two diverge.
 2. **ARWE header CSP** (`core/arwe_server.c`) is still permissive (`'unsafe-inline'`,
    `'unsafe-eval'`, `connect-src https:`). The build-time meta policy is stricter and is enforced
-   alongside it, but the gateway header itself should be tightened on staging so the guarantee does
-   not depend on the HTML tag.
+   alongside it, but the gateway header itself should be tightened so the guarantee does not
+   depend on the HTML tag.
 3. **Image delivery**: images still load from `raw.githubusercontent.com`. A future
    `GET /arapi/opendocs/assets/:division/:repo/*` cache route would remove the last client-side
    GitHub dependency and allow `img-src 'self' data:`.

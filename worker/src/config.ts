@@ -73,26 +73,28 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
 function resolveToken(env: NodeJS.ProcessEnv, dataDir: string): string | undefined {
   const fromEnv = env.OPENDOCS_GITHUB_TOKEN?.trim();
   if (fromEnv !== undefined && fromEnv.length > 0) {
-    return validateToken(fromEnv);
+    return validateToken(fromEnv, 'OPENDOCS_GITHUB_TOKEN');
   }
 
-  const path = env.OPENDOCS_GITHUB_TOKEN_FILE?.trim() || resolve(dataDir, 'github-token');
+  const explicitPath = env.OPENDOCS_GITHUB_TOKEN_FILE?.trim();
+  const path = explicitPath || resolve(dataDir, 'github-token');
   let raw: string;
   try {
     raw = readFileSync(path, 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw new Error(`OPENDOCS_GITHUB_TOKEN_FILE is not readable: ${path}`);
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') return undefined;
+    throw new Error(`GitHub token file is not readable: ${path} (${code ?? 'unknown'})`);
   }
 
   const token = raw.split('\n')[0]?.trim();
   if (token === undefined || token.length === 0) return undefined;
-  return validateToken(token);
+  return validateToken(token, explicitPath ? 'OPENDOCS_GITHUB_TOKEN_FILE' : path);
 }
 
-function validateToken(token: string): string {
+function validateToken(token: string, source: string): string {
   if (!/^[A-Za-z0-9_]{20,255}$/.test(token)) {
-    throw new Error('OPENDOCS_GITHUB_TOKEN is malformed.');
+    throw new Error(`${source} is malformed.`);
   }
   return token;
 }

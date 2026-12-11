@@ -286,7 +286,8 @@ describe('DocStore', () => {
 
 describe('configuration and log hygiene', () => {
   it('applies safe defaults with a 60-second interval', () => {
-    const config = loadConfig({});
+    const dataDir = mkdtempSync(join(tmpdir(), 'opendocs-defaults-'));
+    const config = loadConfig({ OPENDOCS_DATA_DIR: dataDir });
     expect(config).toMatchObject({
       host: '127.0.0.1',
       port: 9680,
@@ -295,6 +296,7 @@ describe('configuration and log hygiene', () => {
       maxRepos: 200,
     });
     expect(config.token).toBeUndefined();
+    rmSync(dataDir, { recursive: true, force: true });
   });
 
   it('rejects unsafe or malformed values', () => {

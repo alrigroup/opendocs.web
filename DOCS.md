@@ -208,6 +208,11 @@ without both, the worker talks exclusively to the official GitHub origins.
 a sync warning and the repository is not indexed. Set it to `0` only during a migration window,
 where such repositories are published with `ownership_sha256: null` and flagged *unclaimed*.
 
+`OPENDOCS_GITHUB_TOKEN_FILE` overrides the default token file location. When the variable is unset,
+the worker reads `<OPENDOCS_DATA_DIR>/github-token`; under ALRIOS that is
+`<arcore>/data/opendocs-worker/github-token` (mode `0600`). A token in `OPENDOCS_GITHUB_TOKEN`
+always wins, which keeps local runs and CI working.
+
 ### 4.2 Sync algorithm
 
 1. `GET /orgs/{org}/repos?type=public&per_page=100&page=N` with per-page ETags.
@@ -402,7 +407,9 @@ meta policy wins in the browser. The gateway header must still be tightened befo
 - `opendocs.worker.arappmake` (runtime `node`): `npm run build:worker` compiles the TypeScript
   modules and `esbuild` bundles `worker/alrios-entry.mjs` (launcher + worker + Ajv) into the single
   ESM file `worker/alrios-bundle.mjs`. The package carries the bundle, the vendored schema and
-  `package.json` only — no `node_modules`.
+  `package.json` only — no `node_modules`. `armake build` deletes the generated
+  `worker/dist/` and `worker/alrios-bundle.mjs` from the source tree after packaging (both
+  gitignored); rebuild them before running local checks.
 
 The worker is an ALRIOS application listed in `autostart.cfg`. The supervisor extracts it to
 `programfiles/opendocs-worker` and starts it with the system Node runtime; the launcher derives
@@ -411,7 +418,7 @@ The worker is an ALRIOS application listed in `autostart.cfg`. The supervisor ex
 
 Secrets never enter the supervisor environment. The GitHub token lives in
 `<arcore>/data/opendocs-worker/github-token` (mode `0600`, owner `alrios`); the worker reads it at
-startup and only reports `token_configured: true`. `OPENDOCS_GITHUB_TOKEN` still takes precedence
+startup and only logs `token_configured: true`. `OPENDOCS_GITHUB_TOKEN` still takes precedence
 when set, which keeps local runs and CI working.
 
 A package is not deployable until it carries a manifest: the supervisor ignores an archive that
@@ -435,7 +442,7 @@ does not declare `name`, `runtime` and `entry`.
 ## 7. Testing
 
 ```bash
-npm test        # 73 tests (frontend, worker, exports, delivery invariants)
+npm test        # 81 tests (frontend, worker, exports, delivery invariants)
 npm run check   # tsc (frontend + worker)
 node rebuild.mjs
 ```

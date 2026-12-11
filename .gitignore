@@ -39,3 +39,6 @@ opendocs_worker
 dev/corpus/
 dev/ownership/
 dev/.state*/
+
+# Generated worker bundle (esbuild)
+worker/alrios-bundle.mjs

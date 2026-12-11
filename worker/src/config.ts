@@ -5,6 +5,7 @@
  * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
  */
 
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GITHUB_ENDPOINTS, type GitHubEndpoints } from './githubApi.js';
@@ -46,24 +47,56 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): WorkerConfig {
     throw new Error('OPENDOCS_ORG must be a valid GitHub organization slug.');
   }
 
-  const token = env.OPENDOCS_GITHUB_TOKEN?.trim();
-  if (token !== undefined && token.length > 0 && !/^[A-Za-z0-9_]{20,255}$/.test(token)) {
-    throw new Error('OPENDOCS_GITHUB_TOKEN is malformed.');
-  }
+  const dataDir = resolve(env.OPENDOCS_DATA_DIR ?? 'data');
+  const token = resolveToken(env, dataDir);
 
   return {
     host: '127.0.0.1',
     port,
     org,
-    token: token && token.length > 0 ? token : undefined,
+    token,
     intervalMs,
-    dataDir: resolve(env.OPENDOCS_DATA_DIR ?? 'data'),
+    dataDir,
     schemaDir: resolve(env.OPENDOCS_SCHEMA_DIR ?? fileURLToPath(new URL('../schema', import.meta.url))),
     requestTimeoutMs,
     maxRepos,
     requireOwnership,
     endpoints: resolveEndpoints(env),
   };
+}
+
+/**
+ * Reads the GitHub token from the environment first, then from a root-only file
+ * in the app data directory (`github-token`). The file path is what the ALRIOS
+ * supervisor uses so the token never lives in `arcore`'s own environment.
+ */
+function resolveToken(env: NodeJS.ProcessEnv, dataDir: string): string | undefined {
+  const fromEnv = env.OPENDOCS_GITHUB_TOKEN?.trim();
+  if (fromEnv !== undefined && fromEnv.length > 0) {
+    return validateToken(fromEnv, 'OPENDOCS_GITHUB_TOKEN');
+  }
+
+  const explicitPath = env.OPENDOCS_GITHUB_TOKEN_FILE?.trim();
+  const path = explicitPath || resolve(dataDir, 'github-token');
+  let raw: string;
+  try {
+    raw = readFileSync(path, 'utf8');
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') return undefined;
+    throw new Error(`GitHub token file is not readable: ${path} (${code ?? 'unknown'})`);
+  }
+
+  const token = raw.split('\n')[0]?.trim();
+  if (token === undefined || token.length === 0) return undefined;
+  return validateToken(token, explicitPath ? 'OPENDOCS_GITHUB_TOKEN_FILE' : path);
+}
+
+function validateToken(token: string, source: string): string {
+  if (!/^[A-Za-z0-9_]{20,255}$/.test(token)) {
+    throw new Error(`${source} is malformed.`);
+  }
+  return token;
 }
 
 /**

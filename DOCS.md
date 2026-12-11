@@ -15,7 +15,7 @@
 | Integrity gate + renderer | Implemented, tested |
 | Frontend shell / navigation / search | Implemented (wireframe-quality visuals, Fase 1) |
 | Final Sovereign Monochrome polish | Pending (Fase 3, requires board approval) |
-| ARWS routing + ALRIOS packaging | Deployed: web unit under ALRIOS, worker and route registrar as supervised services |
+| ARWS routing + ALRIOS packaging | Deployed: web unit and worker both run under ALRIOS (worker autostarts, no systemd, no registrar) |
 | Worker schema duplication | Vendored from `opendocs-compiler`; keep in sync |
 
 ---
@@ -208,6 +208,11 @@ without both, the worker talks exclusively to the official GitHub origins.
 a sync warning and the repository is not indexed. Set it to `0` only during a migration window,
 where such repositories are published with `ownership_sha256: null` and flagged *unclaimed*.
 
+`OPENDOCS_GITHUB_TOKEN_FILE` overrides the default token file location. When the variable is unset,
+the worker reads `<OPENDOCS_DATA_DIR>/github-token`; under ALRIOS that is
+`<arcore>/data/opendocs-worker/github-token` (mode `0600`). A token in `OPENDOCS_GITHUB_TOKEN`
+always wins, which keeps local runs and CI working.
+
 ### 4.2 Sync algorithm
 
 1. `GET /orgs/{org}/repos?type=public&per_page=100&page=N` with per-page ETags.
@@ -354,26 +359,17 @@ fallback route.
 
 ### 6.2 ARWS
 
-`/arapi/opendocs/*` must route to `127.0.0.1:9680`. Nested prefixes **cannot** be declared in
-`storage/arws/arws.cfg`: the configuration loader strips the leading `/` from every key before
-validating it, so only the single-segment wildcards (`host/*`) ever reach the router. This affects
-every nested rule in that file, not just this application.
-
-The supported path is dynamic registration over the gateway IPC, which is how ARWE units publish
-their own asset routes. `worker/arws-registrar.mjs` keeps a control connection to the gateway and
-registers `/arapi/opendocs/*` for both hosts:
+`/arapi/opendocs/*` is a regular nested rule in `storage/arws/arws.cfg`; no dynamic registration
+or companion process is involved:
 
 ```text
-opendocs-worker /arapi/opendocs/* * <host> <mode> proxy=http://127.0.0.1:9680 type=proxy
+"opendocs.alrigroup.com/arapi/opendocs/*" = http://127.0.0.1:9680
+"opendocs.localhost/arapi/opendocs/*"     = http://127.0.0.1:9680
 ```
 
-Two details matter:
-
-- the method field must be `*`; a comma list such as `GET,HEAD` never compares equal to the
-  request method, so the route would be accepted and then silently ignored;
-- the gateway binds the registration to the control connection and removes the routes when it
-  closes, so the registrar must stay connected and re-register after a gateway restart. It
-  reconnects every five seconds and logs every acknowledgement.
+ARWS keeps the leading `/` on quoted route keys for the router while storing the configuration key
+in its canonical `host/path` form. Nested rules therefore parse, deduplicate against dynamic
+registrations, and survive reloads without rewriting the file on every restart.
 
 Headers required by the app: `ETag`, `Content-Length` and `X-ALRI-Trace-ID` must pass through
 unchanged; do not enable response compression on `/arapi/opendocs/*` (the digest is compared over
@@ -408,14 +404,22 @@ meta policy wins in the browser. The gateway header must still be tightened befo
 - `opendocs.web.arappmake` (runtime `native`): `node rebuild.mjs` → `$ARWE_BUILD build . --out $STAGING/build`.
   The package also carries its `*.arappmake` manifest; without it the supervisor extracts the
   bundle but never registers the application.
-- `opendocs.worker.arappmake` (runtime `node`): lists every compiled module — `worker/dist/docStore.js`
-  included — plus the production `node_modules` subset and the vendored schema.
+- `opendocs.worker.arappmake` (runtime `node`): `npm run build:worker` compiles the TypeScript
+  modules and `esbuild` bundles `worker/alrios-entry.mjs` (launcher + worker + Ajv) into the single
+  ESM file `worker/alrios-bundle.mjs`. The package carries the bundle, the vendored schema and
+  `package.json` only — no `node_modules`. `armake build` deletes the generated
+  `worker/dist/` and `worker/alrios-bundle.mjs` from the source tree after packaging (both
+  gitignored); rebuild them before running local checks.
 
-The web unit is installed as an ALRIOS application and starts with the supervisor. The worker runs
-as a supervised Node service instead: its configuration comes from an environment file readable
-only by the service user, holding `OPENDOCS_GITHUB_TOKEN` and `OPENDOCS_DATA_DIR` (runtime state
-must live under the writable data directory, never inside the read-only package), and
-`worker/arws-registrar.mjs` runs beside it as a companion service.
+The worker is an ALRIOS application listed in `autostart.cfg`. The supervisor extracts it to
+`programfiles/opendocs-worker` and starts it with the system Node runtime; the launcher derives
+`OPENDOCS_DATA_DIR` from its own location (`<arcore>/data/opendocs-worker`) and points
+`OPENDOCS_SCHEMA_DIR` at the bundled schema, so the package itself stays read-only.
+
+Secrets never enter the supervisor environment. The GitHub token lives in
+`<arcore>/data/opendocs-worker/github-token` (mode `0600`, owner `alrios`); the worker reads it at
+startup and only logs `token_configured: true`. `OPENDOCS_GITHUB_TOKEN` still takes precedence
+when set, which keeps local runs and CI working.
 
 A package is not deployable until it carries a manifest: the supervisor ignores an archive that
 does not declare `name`, `runtime` and `entry`.
@@ -427,6 +431,8 @@ does not declare `name`, `runtime` and `entry`.
       packed with the sixteen static sections (fonts, social card, icons, license).
 - [x] Web unit registered, started and verified through the gateway (HTML, CSS, JS, WOFF2, PNG).
 - [x] Worker healthy on `127.0.0.1:9680`, token configured, thirteen repositories indexed, no errors.
+- [x] Worker runs as an ALRIOS application (`autostart.cfg`, runtime `node`, bundle entry); no
+      `opendocs-worker*.service` units and no route registrar; token file `0600` in the data dir.
 - [x] `/arapi/opendocs/index.json` and document endpoints served through the gateway.
 - [ ] Public DNS record for the portal host.
 - [ ] Gateway CSP header tightened (the meta policy already wins in the browser).
@@ -436,7 +442,7 @@ does not declare `name`, `runtime` and `entry`.
 ## 7. Testing
 
 ```bash
-npm test        # 73 tests (frontend, worker, exports, delivery invariants)
+npm test        # 81 tests (frontend, worker, exports, delivery invariants)
 npm run check   # tsc (frontend + worker)
 node rebuild.mjs
 ```
@@ -512,7 +518,9 @@ vite     portal on 127.0.0.1:5173, proxying /arapi/opendocs to the worker
 ```
 
 `OPENDOCS_GITHUB_TOKEN` is optional for public repositories. One sync costs two REST requests per
-repository and the unauthenticated limit is 60 per hour, so a token is recommended. Repositories
+repository and the unauthenticated limit is 60 per hour, so a token is recommended. Under ALRIOS
+the token is read from `<arcore>/data/opendocs-worker/github-token` instead; the environment
+variable remains the override for local runs. Repositories
 without a committed `alri-opendocs.arod` or `alri-responsibility.arord` are reported and skipped;
 they are never synthesized.
 

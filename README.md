@@ -135,6 +135,7 @@ Worker environment (see `.env.template`):
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
 | `OPENDOCS_GITHUB_TOKEN` | — | Fine-grained PAT, public repositories read-only. |
+| `OPENDOCS_GITHUB_TOKEN_FILE` | `<data>/github-token` | Token file fallback used by ALRIOS (`0600`). |
 | `OPENDOCS_ORG` | `alrigroup` | Organization scanned every cycle. |
 | `OPENDOCS_SYNC_INTERVAL_MS` | `60000` | Polling interval (minimum 30 s). |
 | `OPENDOCS_REQUIRE_OWNERSHIP` | `1` | Rejects manifests without a bound `alri-responsibility.arord`. Set `0` only during a migration window. |

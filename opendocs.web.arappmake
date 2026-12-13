@@ -40,6 +40,7 @@ ALRIGROUP@APPMAKE
     "opendocs_web",
     "config.arwe",
     "build/main.arweb",
+    "build/notfound.arweb",
     "robots.txt",
     "sitemap.xml"
   ]

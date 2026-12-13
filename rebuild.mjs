@@ -8,7 +8,6 @@
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import JavaScriptObfuscator from 'javascript-obfuscator';
 
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
@@ -50,6 +49,7 @@ if (!referencesBundle) throw new Error('main.arhtml must reference /main.js and 
 writeFileSync(arweEntryPath, html, 'utf8');
 
 // CSP-safe JS obfuscation (no eval, no new Function, preserves script-src 'self').
+const { default: JavaScriptObfuscator } = await import('javascript-obfuscator');
 const bundlePath = join(distDirectory, 'main.js');
 const rawBundle = readFileSync(bundlePath, 'utf8');
 const obfuscated = JavaScriptObfuscator.obfuscate(rawBundle, {

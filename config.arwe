@@ -17,6 +17,7 @@ route.rl=0
 source=dist/
 entry=main.arhtml
 route=/
+spa.routes=/legal/*
 compile=main.js
 compile.lang=js
 obfuscate=no
@@ -27,3 +28,10 @@ Copyright (c) 2026 ALRIGROUP and its affiliates.
 Built for ALRIOS, ARWE runtime and ARWS layer-7 gateway.
 ========================================================================
 */`
+
+
+[unit:notfound]
+source=dist/
+entry=404.html
+route=/404
+obfuscate=no

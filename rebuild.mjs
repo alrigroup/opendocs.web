@@ -8,6 +8,7 @@
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
+import JavaScriptObfuscator from 'javascript-obfuscator';
 
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
@@ -47,6 +48,32 @@ if (inlineStyle) throw new Error('main.arhtml contains an inline <style> block (
 if (!referencesBundle) throw new Error('main.arhtml must reference /main.js and /main.css.');
 
 writeFileSync(arweEntryPath, html, 'utf8');
+
+// CSP-safe JS obfuscation (no eval, no new Function, preserves script-src 'self').
+const bundlePath = join(distDirectory, 'main.js');
+const rawBundle = readFileSync(bundlePath, 'utf8');
+const obfuscated = JavaScriptObfuscator.obfuscate(rawBundle, {
+  compact: true,
+  controlFlowFlattening: false,
+  deadCodeInjection: false,
+  debugProtection: false,
+  disableConsoleOutput: false,
+  identifierNamesGenerator: 'hexadecimal',
+  renameGlobals: false,
+  rotateStringArray: true,
+  selfDefending: false,
+  shuffleStringArray: true,
+  splitStrings: false,
+  stringArray: true,
+  stringArrayEncoding: ['base64'],
+  stringArrayThreshold: 0.75,
+  target: 'browser',
+}).getObfuscatedCode();
+
+if (/\beval\s*\(|new\s+Function\s*\(/.test(obfuscated)) {
+  throw new Error('Obfuscated bundle contains eval() or new Function() (forbidden by CSP).');
+}
+writeFileSync(bundlePath, obfuscated, 'utf8');
 
 // The footer links to the license. ARWE only serves what is inside the bundle, so the
 // root LICENSE has to be copied into dist/ as a text file the browser can open.

@@ -16,9 +16,12 @@ import { SearchModal } from './components/modals/SearchModal';
 import { DocumentPage } from './components/reader/DocumentPage';
 import { ReadingProgress } from './components/reader/ReadingProgress';
 import { HomePage } from './components/pages/HomePage';
-import { useHashRoute } from './hooks/useHashRoute';
+import { navigateTo, useHashRoute } from './hooks/useHashRoute';
 import { useOpenDocs } from './hooks/useOpenDocs';
 import { useTheme } from './hooks/useTheme';
+import { CookiePill } from './legal/CookiePill';
+import { LegalView } from './legal/LegalView';
+import './legal/legal.css';
 import { cn } from './utils/cn';
 
 export default function App() {
@@ -28,6 +31,7 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [cookieSignal, setCookieSignal] = useState(0);
 
   const divisionId = route.kind === 'repository' ? route.divisionId : null;
   const repositoryName = route.kind === 'repository' ? route.repositoryName : null;
@@ -73,7 +77,11 @@ export default function App() {
 
   const closeSidebar = (): void => setSidebarOpen(false);
   const routeKey =
-    route.kind === 'repository' ? `${route.divisionId}/${route.repositoryName}` : 'home';
+    route.kind === 'repository'
+      ? `${route.divisionId}/${route.repositoryName}`
+      : route.kind === 'legal'
+        ? `legal/${route.docKey}`
+        : 'home';
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -121,6 +129,10 @@ export default function App() {
                 error={model.index.status === 'error' ? model.index.detail : undefined}
                 onReload={model.reloadIndex}
               />
+            )}
+
+            {route.kind === 'legal' && (
+              <LegalView docKey={route.docKey} onNavigate={navigateTo} />
             )}
 
             {route.kind === 'repository' &&
@@ -208,7 +220,11 @@ export default function App() {
         </div>
       </aside>
 
-        <Footer theme={theme} />
+        <Footer
+          theme={theme}
+          onNavigate={navigateTo}
+          onManageCookies={() => setCookieSignal((n) => n + 1)}
+        />
       </div>
 
       {model.entry && activeDocument && model.document.status === 'verified' && model.document.sha256 && (
@@ -230,6 +246,8 @@ export default function App() {
         onClose={() => setSearchOpen(false)}
         onNavigate={() => setSidebarOpen(false)}
       />
+
+      <CookiePill forceOpenSignal={cookieSignal} />
     </div>
   );
 }

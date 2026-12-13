@@ -7,13 +7,18 @@
 
 import { ArrowUpRight } from 'lucide-react';
 import type { Theme } from '../../hooks/useTheme';
+import { LEGAL_UI_COPY } from '../../legal/legalData';
 import { Brand, devSeal } from './Brand';
 
 interface FooterProps {
   theme: Theme;
+  onNavigate: (path: string) => void;
+  onManageCookies: () => void;
 }
 
-export function Footer({ theme }: FooterProps) {
+export function Footer({ theme, onNavigate, onManageCookies }: FooterProps) {
+  const legal = LEGAL_UI_COPY.footer;
+
   return (
     <footer className="mt-24 border-t border-line print:hidden">
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr]">
@@ -69,8 +74,22 @@ export function Footer({ theme }: FooterProps) {
       </div>
 
       <div className="border-t border-line">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-5 font-mono text-[10px] text-faint sm:px-6">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 font-mono text-[10px] text-faint sm:px-6">
           <p>© 2026 ALRI GROUP and its affiliates.</p>
+          <div className="alri-footer-legal">
+            <button type="button" className="alri-footer-legal-btn" onClick={() => onNavigate('/legal/terms')}>
+              {legal.terms}
+            </button>
+            <button type="button" className="alri-footer-legal-btn" onClick={() => onNavigate('/legal/privacy')}>
+              {legal.privacy}
+            </button>
+            <button type="button" className="alri-footer-legal-btn" onClick={() => onNavigate('/legal/cookies')}>
+              {legal.cookies}
+            </button>
+            <button type="button" className="alri-footer-legal-btn" onClick={onManageCookies}>
+              {legal.manage}
+            </button>
+          </div>
           <p>
             Open source under the{' '}
             <a href="/LICENSE.txt" className="underline decoration-line-strong underline-offset-2 transition-colors hover:text-strong">

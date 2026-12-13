@@ -1,0 +1,379 @@
+/*
+ * Copyright (c) 2026 ALRIGROUP and its affiliates.
+ * Engineered and maintained by ALRI Development.
+ *
+ * Governed under the ARGLP (ALRI GROUP LICENSE PERMISSIVE).
+ */
+
+/* --- Minimalist Legal View (/legal/terms, /legal/privacy, /legal/cookies) --- */
+.alri-legal-page {
+  min-height: calc(100vh - 220px);
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 2rem 0.5rem 3rem;
+}
+
+.alri-legal-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
+}
+
+.alri-legal-back {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text-muted);
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.alri-legal-back:hover {
+  color: var(--text-primary);
+  border-color: var(--line-strong);
+}
+
+.alri-legal-tabs {
+  display: inline-flex;
+  gap: 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.25rem;
+}
+
+.alri-legal-tab {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.alri-legal-tab.active {
+  background: var(--surface-strong);
+  color: var(--text-primary);
+}
+
+.alri-legal-eyebrow {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--text-faint);
+  margin-bottom: 0.5rem;
+}
+
+.alri-legal-title {
+  font-family: var(--font-heading, sans-serif);
+  font-size: clamp(1.85rem, 4vw, 2.4rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  margin: 0 0 0.45rem;
+}
+
+.alri-legal-subtitle {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  margin: 0 0 1.25rem;
+}
+
+.alri-legal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 2rem;
+}
+
+.alri-legal-pill {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.72rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.alri-legal-pill.draft {
+  border-color: rgba(255, 0, 60, 0.35);
+  color: #ff4d79;
+}
+
+.alri-legal-accordion {
+  border-top: 1px solid var(--line);
+}
+
+.alri-legal-item {
+  border-bottom: 1px solid var(--line);
+}
+
+.alri-legal-trigger {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 1.15rem 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text-primary);
+}
+
+.alri-legal-trigger-left {
+  display: flex;
+  align-items: baseline;
+  gap: 0.85rem;
+}
+
+.alri-legal-num {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.78rem;
+  color: #ff003c;
+}
+
+.alri-legal-sec-title {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.alri-legal-icon {
+  font-family: var(--font-mono, monospace);
+  font-size: 1.05rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.alri-legal-panel {
+  padding: 0 0.25rem 1.25rem 2.15rem;
+  color: var(--text-body);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.alri-legal-panel p {
+  margin: 0 0 0.65rem;
+}
+
+.alri-legal-panel ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.alri-legal-panel li {
+  margin-bottom: 0.35rem;
+}
+
+/* --- Footer Legal Row --- */
+.alri-footer-legal {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+}
+
+.alri-footer-legal-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.alri-footer-legal-btn:hover {
+  color: var(--text-primary);
+}
+
+/* --- Minimalist Floating Cookie Pill (Bottom-Left) --- */
+.alri-cookie-dock {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 9990;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  max-width: calc(100vw - 40px);
+}
+
+.alri-cookie-popover {
+  width: 310px;
+  max-width: calc(100vw - 40px);
+  background: var(--bg-panel-strong, rgba(16, 16, 18, 0.92));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 1rem;
+  box-shadow: var(--shadow-soft, 0 16px 40px rgba(0, 0, 0, 0.45));
+}
+
+.alri-cookie-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.alri-cookie-pop-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.alri-cookie-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.95rem;
+  padding: 0.15rem 0.35rem;
+}
+
+.alri-cookie-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.alri-cookie-row-title {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.alri-cookie-row-desc {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+  margin-top: 0.15rem;
+}
+
+.alri-cookie-badge-fixed {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.18rem 0.5rem;
+  white-space: nowrap;
+}
+
+.alri-cookie-toggle {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.alri-cookie-toggle.on {
+  background: rgba(255, 0, 60, 0.16);
+  border-color: rgba(255, 0, 60, 0.5);
+  color: var(--text-primary);
+}
+
+.alri-cookie-save {
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--inverse);
+  color: var(--on-inverse);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.alri-cookie-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: var(--bg-panel-strong, rgba(16, 16, 18, 0.88));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 0.42rem 0.55rem 0.42rem 0.8rem;
+  box-shadow: var(--shadow-soft, 0 10px 30px rgba(0, 0, 0, 0.38));
+}
+
+.alri-cookie-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff003c;
+  flex-shrink: 0;
+}
+
+.alri-cookie-pill-text {
+  font-size: 0.76rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.alri-cookie-btn {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.26rem 0.62rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.alri-cookie-btn:hover {
+  background: var(--surface-strong);
+  border-color: var(--line-strong);
+}
+
+.alri-cookie-expand {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  padding: 0.2rem 0.35rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.alri-cookie-expand:hover {
+  color: var(--text-primary);
+}
+
+@media (max-width: 640px) {
+  .alri-cookie-dock {
+    left: 12px;
+    bottom: 20px;
+  }
+}

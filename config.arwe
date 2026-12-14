@@ -34,4 +34,5 @@ Built for ALRIOS, ARWE runtime and ARWS layer-7 gateway.
 source=dist/
 entry=404.html
 route=/404
+compile.lang=html
 obfuscate=no
